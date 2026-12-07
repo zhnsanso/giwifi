@@ -35,29 +35,32 @@ Linux、macOS 共用一份 `lib/`，**不含 iOS**，也不维护第二套原生
 
 ## 现状
 
-P1 完成后，`lib/` 有 18 个 Dart 文件、2,622 行；测试 11 个文件、38 个用例全绿。
-最大单文件仍是 `pages/home_page.dart`（1,071 行），P2 拆。
+P2 完成后，`lib/` 有 37 个 Dart 文件、2,753 行；测试 14 个文件、49 个用例全绿。
+最大单文件是 `core/portal/portal_client.dart`（402 行）；页面已按区块拆到 `views/home/`，
+`core/` 之外没有文件超过 300 行。
 
 | 文件 | 行数 | 现在承担 |
 | --- | ---: | --- |
-| `lib/main.dart` | 24 | `MaterialApp`，无初始化、无错误边界 |
-| `lib/pages/home_page.dart` | 1071 | 表单状态、设备选择、持久化调用、认证编排、对话框、文案格式化 |
-| `lib/core/auth_service.dart` | 194 | 认证流程：重试、换绑、冷却、已在线切换 |
-| `lib/core/portal/portal_client.dart` | 438 | 会话 Cookie、重定向、取消、错误归一化、门户动作与响应解析 |
-| `lib/core/portal/login_outcome.dart` | 91 | sealed 五分支结局 |
-| `lib/core/portal/online_status.dart` | 1 | `online / offline / unknown` |
-| `lib/core/aes.dart` | 218 | AES-128-CBC + ZeroPadding（门户 `aes.js` 等价实现） |
-| `lib/core/portal/html.dart` | 25 | 提取 hidden input |
-| `lib/core/portal/form.dart` | 33 | 固定字段顺序的表单序列化 |
-| `lib/core/settings_repository.dart` | 120 | 原子写、单写队列、损坏回落 |
-| `lib/core/platform/config_dir.dart` | 18 | 配置目录，唯一引用 `path_provider` 的地方 |
-| `lib/common/cancel_token.dart` | 30 | 幂等取消令牌 |
-| `lib/common/errors.dart` | 51 | 门户异常族与 `userFacingMessage` |
-| `lib/services/settings_service.dart` | 73 | 静态兼容门面（P2 删除） |
-| `lib/models/settings.dart` | 76 | 登录与网络设置 |
-| `lib/models/log_entry.dart` | 27 | 操作日志条目 |
-| `lib/models/device_profile.dart` | 52 | 5 个 UA 预设 |
-| `lib/theme.dart` | 80 | 品牌渐变、品牌色与 `ThemeData` |
+| `lib/main.dart` | 3 | 只调 `bootstrap()` |
+| `lib/bootstrap.dart` | 9 | 装配 `AppController`、读一次配置、挂载应用 |
+| `lib/app.dart` | 23 | `AppScope` + `MaterialApp`（P3 换成 `AppShell`） |
+| `lib/providers/app_controller.dart` | 43 | 根状态，转发三个子控制器的通知 |
+| `lib/providers/auth_controller.dart` | 163 | 认证动作、`LoginStage`/`LoginOutcome`、在线状态、写记录 |
+| `lib/providers/settings_controller.dart` | 19 | 配置快照与保存 |
+| `lib/providers/log_controller.dart` | 27 | 记录列表，先改内存再落盘 |
+| `lib/views/home_page.dart` | 294 | 表单草稿、保活定时器、换绑/切换对话框 |
+| `lib/views/home/*.dart` | 817 | 页头、设备、账号、自定义 UA、高级设置、操作行、横幅、记录、页脚 |
+| `lib/core/auth_service.dart` | 170 | 认证流程：重试、换绑、冷却、已在线切换 |
+| `lib/core/portal/portal_client.dart` | 402 | 会话 Cookie、重定向、取消、错误归一化、门户动作与响应解析 |
+| `lib/core/portal/login_outcome.dart` | 67 | sealed 五分支结局 |
+| `lib/core/portal/login_stage.dart` | 10 | 进度七阶段（`idle`…`done`） |
+| `lib/core/settings_repository.dart` | 108 | 原子写、单写队列、损坏回落 |
+| `lib/core/platform/config_dir.dart` | 14 | 配置目录，唯一引用 `path_provider` 的地方 |
+| `lib/core/platform/open_url.dart` | 12 | 打开外部链接，唯一引用 `url_launcher` 的地方 |
+| `lib/common/app_log.dart` | 21 | 环形日志（200 条），测试可替换 sink |
+| `lib/common/errors.dart` | 38 | 门户异常族与 `userFacingMessage` |
+| `lib/models/*.dart` | 143 | `Settings`、`LogEntry`、`DeviceProfile` |
+| `lib/theme.dart` | 74 | 旧的品牌金主题（P3 删除） |
 
 `assets/fonts/` 里有 23 MB 的 MiSans（P3 换为系统字体 + 274 KB 的 JetBrainsMono）。
 
@@ -87,12 +90,12 @@ P1 完成后，`lib/` 有 18 个 Dart 文件、2,622 行；测试 11 个文件�
 
 ### 已确认的缺陷（不是风格问题）
 
-- **进度提示被渲染成失败样式**：`_doLogin` 的 `onStatus` 回调同时设 `_resultSuccess = false`，
-  `_buildResultBanner` 据此选红底，于是「正在提交认证…」以错误横幅显示。
-- **保活会在无人值守时弹窗**：`_keepAliveTick` → `_doLogin()` → 命中已在线 → `onSwitchConfirm`，
-  定时器触发的认证卡在对话框上。
-- **日志写入放大且可互相覆盖**：`appendLog` 先 `_readAll()`，内部 `loadLog()` 再读同一文件一次，
-  并发追加没有串行化。
+- **进度提示被渲染成失败样式**（P2 已修复）：原 `onStatus` 回调同时设 `_resultSuccess = false`，
+  现在 `AuthController` 持有 `(stage, outcome)`，横幅按 `ResultTone.progress` 用中性色。
+- **保活会在无人值守时弹窗**（P2 已修复）：`login(autoSwitch: true)` 跳过 `onSwitchConfirm`，
+  定时器触发的认证不再卡在对话框上。
+- **日志写入放大且可互相覆盖**（P1 已修复）：`SettingsRepository.appendLog` 走 `_serialized`，
+  一次读盘、一次原子写。
 
 ## 分层
 
@@ -114,8 +117,8 @@ views ──▶ providers ──▶ core ──▶ common
 | `models/` | 不可变数据 + `fromJson`/`toJson`/`copyWith` | 仅 `common` |
 | `enum/` | 跨层枚举 | 无 |
 
-`core/`、`common/`、`models/` 已在 P1 建立；`providers/`、`views/`、`ui/`、`enum/` 属于
-P2/P3，按需建立，不预建空目录。
+`core/`、`common/`、`models/` 已在 P1 建立；`providers/`、`views/` 在 P2 建立；
+`ui/`、`enum/` 属于 P3，按需建立，不预建空目录。
 
 `Settings` 不引用 `ui/`：主题模式与色彩风格用 `enum/` 的 `AppThemeMode`、`AppColorStyle` 表达，
 `ui/theme` 负责映射到 Flutter 的 `ThemeMode` 与 `DynamicSchemeVariant`。
@@ -154,7 +157,8 @@ final class LoginFailed extends LoginOutcome { /* message, resultCode, raw */ }
 片段省略了各分支的字段与构造：落地时每个分支都必须实现 `message`，并持有该结局独有的数据。
 
 不变量：`switch (outcome)` 必须穷尽五个分支，新增结局时全部调用点编译失败。`success`/`message`
-是过渡期兼容层，P2 结束后从代码中移除，测试同步改为 `isA<LoginSuccess>()`。
+原计划 P2 结束后删除，但 `mobile_switch_test`、`rebind_flow_test` 的断言直接读取这两个成员
+（属于门户行为资产，不改），因此保留为只读便捷成员，视图侧不再用它判断成败。
 
 ### LoginStage：进度与结果分离
 
@@ -171,8 +175,11 @@ enum LoginStage {
 ```
 
 `AuthController` 持有 `(stage, outcome)`；视图只把 `stage` 映射为进度文案，把 `outcome` 映射为横幅。
-`onStatus(String)` 回调删除——它现在同时承担进度与结果，是缺陷一的根因。保活认证走
+`onStatus(String)` 回调已删除——它同时承担进度与结果，是缺陷一的根因。保活认证走
 `login(autoSwitch: true)`，跳过 `onSwitchConfirm`，是缺陷二的修法。
+
+枚举放在 `core/portal/login_stage.dart`（与 `online_status.dart` 同层）而不是 `enum/`：它属于
+认证流程的一部分，`core/` 按分层只依赖 `models` 与 `common`，不引用 `enum/`。
 
 ### AppScope：零依赖的状态入口
 
@@ -300,7 +307,7 @@ String userFacingMessage(Object error);
 | --- | --- | --- |
 | P0 ✅ | 安装 Flutter SDK；在未改动 `lib/` 的前提下跑通全部测试 | 已完成：21 个用例全绿；golden 按 3.50.2 重生成并记录哈希 |
 | P1 ✅ | 视图之下：`utils/*` → `core/*`；`LoginResult` → sealed `LoginOutcome`；`Settings` + `SettingsRepository`（原子写 + 单写队列）；`AuthService` 拆 `PortalClient` 与流程层；`CancelToken`；`common/` 错误漏斗。视图只把 `_friendlyError` 换成 `userFacingMessage`，布局未动。 | 已完成：38 个用例全绿（新增仓储、`CancelToken`、错误漏斗、穷尽 switch）；golden 哈希未变 |
-| P2 | 状态层与文件切分：`AppController` + 三个子控制器 + `AppScope`；`HomePage` 按区块拆 widget（布局逐行搬移）；`onStatus` → `LoginStage`；`AppLog` 取代 `debugPrint` | 测试绿；**golden 仍逐字节不变**（证明拆分无视觉副作用） |
+| P2 ✅ | 已完成：`providers/`（`AppController` + 三个子控制器 + `AppScope`）；`views/home/*` 九个区块组件；`onStatus` → `LoginStage` + `autoSwitch`；`AppLog`；`SettingsService` 删除 | 已完成：49 个用例全绿；golden 哈希未变（`8a0cad8f…` / `574b7480…`） |
 | P3 | 视觉：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；MiSans → 系统字体 + JetBrainsMono | 4 张 golden 重生成并人工比对；断点、主题、组件测试；`widget_test` 文案更新 |
 | P4 | 平台与收口：删 `ios/`；生成 `linux/`；`apple.yml` 收窄为 macOS；`ci.yml` 矩阵；lint 规则；`analyze` 收口 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
 
@@ -309,7 +316,7 @@ String userFacingMessage(Object error);
 - P1、P2 只动视图之下的代码与视图的**文件切分**，布局零改动，这是 golden 能作为回归闸门的前提。
 - P3 是唯一允许重生成 golden 的阶段；重生成时在提交信息里写明差异。
 - 一个阶段一个提交，不夹带下一阶段的改动。P4 内部按「平台目录 / CI / 分析收口」分 3 个提交。
-- `SettingsService` 作为兼容门面保留一个版本周期，P2 结束后再删。
+- `SettingsService` 已在 P2 删除；`core/` 只依赖 `models` 与 `common`。
 
 ### 文件映射
 
@@ -337,7 +344,10 @@ String userFacingMessage(Object error);
 | `cancel_token_test.dart` | 幂等取消、迟到回调 | 无 |
 | `errors_test.dart` | 异常到用户文案的映射 | 无 |
 | `rebind_flow_test.dart` | 124 换绑 → 冷却 → 二次认证 | 依赖 `AuthService` 构造签名 |
-| `mobile_switch_test.dart` | 移动端降级、已在线切换、假成功、延迟上线 | 依赖 `login()` 回调与 `LoginOutcome` 过渡成员 |
+| `mobile_switch_test.dart` | 移动端降级、已在线切换、假成功、延迟上线 | 依赖 `login()` 回调与 `LoginOutcome` 便捷成员 |
+| `auto_switch_test.dart` | `autoSwitch: true` 不回调确认，直接注销重认证 | 依赖 `login(autoSwitch:)` |
+| `app_controller_test.dart` | 三个子控制器、进度/结局分离、`autoSwitch` 透传 | 依赖 `AuthController` 构造注入 |
+| `app_log_test.dart` | 环形日志格式与容量 | 无 |
 | `widget_test.dart` | 主界面文案与设备预设 | P2 保持；P3 随新界面更新文案断言 |
 | `screenshot_test.dart` | 两张 golden | P1、P2 必须逐字节不变；P3 重生成 4 张 |
 

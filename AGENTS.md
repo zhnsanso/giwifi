@@ -11,22 +11,23 @@
 ## 当前状态
 
 - 目标：纯 Dart 跨平台（Android / Windows / Linux / macOS），**不含 iOS**，界面与 FlClash 对齐。
-- `lib/` 现有 18 个 Dart 文件、2,622 行，最大单文件仍是 `lib/pages/home_page.dart`（1,071 行）。
-- 迁移 **P0、P1 已完成**：Flutter 3.50.2 / Dart 3.14.2；`flutter test` 11 个文件、38 个用例全绿；
-  golden 仍是 P0 记录的哈希，P1 未变。
-- `core/`、`common/`、`models/` 已建立；`providers/`、`views/`、`ui/`、`enum/` 属于 P2/P3，
+- `lib/` 现有 37 个 Dart 文件、2,753 行；最大单文件是 `core/portal/portal_client.dart`（402 行），
+  页面已拆到 `views/home/`。
+- 迁移 **P0、P1、P2 已完成**：Flutter 3.50.2 / Dart 3.14.2；`flutter test` 14 个文件、49 个用例全绿；
+  golden 仍是 P0 记录的哈希，P1、P2 均未变。
+- `core/`、`common/`、`models/`、`providers/`、`views/` 已建立；`ui/`、`enum/` 属于 P3，
   **不要预建空目录**。
 - `linux/` 尚不存在（P4 生成）；`ios/` 仍在，P4 删除；`windows-lite/` 已移除。
 - CI 只有 `.github/workflows/apple.yml`（Apple 构建，P4 收窄为 macOS）；`ci.yml` 属于 P4 待办。
-- `flutter analyze` 当前基线是 5 条 `material.dart` 弃用 info；不要用 `ignore` 掩盖，也不要擅自迁移。
+- `flutter analyze` 当前基线是 15 条 `material.dart` 弃用 info（每个 import 一条）；不要用 `ignore`
+  掩盖，也不要擅自迁移。
 
 ## 最高优先级规则
 
 - **没有可运行的 `flutter test`，不改 `lib/`。** 先跑通基线；不能验证的 Dart 改动一律不写。
 - **一次只推进一个阶段**（P0→P4）。一个阶段一个提交，不夹带下一阶段的改动。
 - **P1、P2 期间 golden 必须逐字节不变。** P0 已按 Flutter 3.50.2 重生成基线（旧图只差字形抗锯齿）；
-  P1 只做视图之下的提取（视图仅把错误文案改走 `userFacingMessage`），P2 只做状态层与文件切分，
-  两张图都不得变。P3 才允许重生成 4 张，
+  P1 只做视图之下的提取，P2 只做状态层与文件切分，两张图都不得变。P3 才允许重生成 4 张，
   并在提交信息里说明差异。
 - **门户行为是实测结论，不是推测。** 下列结论不得为了"简化"而删改：
   `status=1` 仍需以 `logout` 页 `si` 复核；PC 端在线时登录页仍渲染表单；
@@ -37,8 +38,8 @@
   引用；业务代码不出现 `Platform.isWindows` 之类的分支。
 - **不引入状态管理 / UI 框架**（Riverpod、provider、bloc、prism_ui、flutter_svg）。`AppScope` 的
   存在就是为了不引入 Riverpod；新增依赖前先改 `docs/architecture.md` 的「依赖政策」与本文件。
-- **`SettingsService.configDirOverride` 是测试缝**，`widget_test`/`screenshot_test` 依赖它；
-  P2 结束前不得删除，P2 时改为构造注入。
+- **配置目录通过构造注入**：`AppController.production(configDirOverride:)` 是测试缝，
+  `widget_test`/`screenshot_test` 依赖它；不要改成全局静态变量。
 - **不得放宽测试断言来让改动通过。** `rebind_flow_test`、`mobile_switch_test` 用真实 `HttpServer`
   模拟门户，改 `AuthService` 必须让它们原样通过。
 
@@ -70,7 +71,7 @@
 
 - 只写代码说不出的：门户约束、平台差异、协议字段来源、数值出处。
 - 不叙述改动、不复述代码、不留注释掉的代码。
-- 现有 `pages/home_page.dart` 与 `core/auth_service.dart` 里的长注释是门户行为知识，迁移时**原样带走**，不要压缩。
+- 现有 `views/home_page.dart`、`views/home/*.dart` 与 `core/auth_service.dart` 里的长注释是门户行为知识，迁移时**原样带走**，不要压缩。
 - FlClash 的 5% 注释密度阈值**不适用本仓库**，不要照搬。
 
 ## 测试
@@ -83,13 +84,13 @@ flutter test --update-goldens test/screenshot_test.dart   # 仅 P3
 flutter analyze
 ```
 
-`flutter analyze` 的 5 条 `material.dart` 弃用 info 是已知基线；不要加 `// ignore`，也不要擅自引入
-`material_ui`。
+`flutter analyze` 的 `material.dart` 弃用 info 是已知基线（每个 import 一条，当前 15 条）；不要加
+`// ignore`，也不要擅自引入 `material_ui`。
 
 新增逻辑至少覆盖：`Settings.fromJson` 缺字段/脏数据、仓储原子写与损坏恢复、
-`LoginOutcome` 的穷尽 switch、`CancelToken` 幂等。P3 追加断点、主题与组件测试（清单见
-`docs/architecture.md`）。`core/` 之外的行数上限按 250 行/文件控制；`views/home_page.dart`（P2）与
-`views/status_page.dart`（P3）目标 ≤120 行。
+`LoginOutcome` 的穷尽 switch、`CancelToken` 幂等、`LoginStage` 与结局分离、`autoSwitch` 不弹确认。
+P3 追加断点、主题与组件测试（清单见 `docs/architecture.md`）。`core/` 之外的行数上限按 250 行/文件
+控制；`views/home_page.dart`（当前 294 行）与 `views/status_page.dart`（P3）目标 ≤120 行。
 
 ## 提交
 
