@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../utils/aes_crypto.dart';
-import '../utils/form_builder.dart';
-import '../utils/html_parser.dart';
+import '../core/aes.dart';
+import '../core/portal/form.dart';
+import '../core/portal/html.dart';
 
 /// 认证结果
 class LoginResult {
