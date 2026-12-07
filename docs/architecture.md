@@ -35,7 +35,7 @@ Linux、macOS 共用一份 `lib/`，**不含 iOS**，也不维护第二套原生
 
 ## 现状
 
-P3 完成后，`lib/` 有 63 个 Dart 文件、4,467 行；测试 18 个文件、73 个用例全绿。
+当前 `lib/` 有 62 个 Dart 文件；测试 17 个文件、70 个用例全绿。
 最大单文件仍是 `core/portal/portal_client.dart`（402 行）；`core/` 之外最大的是
 `views/shell/app_sidebar.dart`（212 行），页面文件均在 250 行以内。
 
@@ -364,11 +364,12 @@ String userFacingMessage(Object error);
 `rebind_flow_test` 与 `mobile_switch_test` 用真实 `HttpServer` 模拟门户，是本仓库最有价值的资产：
 改动 `AuthService` 必须让它们保持通过，不得为通过测试而放宽断言。
 
-golden 基线（Flutter 3.50.2，2026-12-07；P3 重生成，移除状态页保活卡后重生成桌面两张）：
+golden 基线（Flutter 3.50.2，2026-12-07；P3 重生成，移除保活卡与侧栏改名为「GiWiFi 助手」
+后重生成桌面两张）：
 
 ```text
-status_desktop_light.png  4faee87bfd1dbb3355900cb8c5f4c772ba6b058f653f6920ed8aec5582ea0700
-status_desktop_dark.png   ecc0f8e77d10cf697ca32a56d01b6e70cf004f849d5170f0b101296fb4f53fab
+status_desktop_light.png  9a6e2352f35d15878477cfe07a03fcafe56bed14dd71628fc3bbfc0f3b9b6342
+status_desktop_dark.png   e9e65ddf96742e39a9b5f0c018b8ead5d557a733bb23a47594b43f00915f307c
 status_mobile_light.png   c8d23584c4e9a50181d9e4c30730aebde084591993494451d6e37b6696797819
 status_mobile_dark.png    7b218d87d6645037bc391f30b0df4c8e20d8217afb09498cd054ab440dd0f13c
 ```
