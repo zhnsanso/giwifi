@@ -26,9 +26,8 @@ final class LoginSuccess extends LoginOutcome {
   final Map<String, dynamic>? raw;
 
   @override
-  String get message => onlineDuration == null
-      ? '认证成功'
-      : '认证成功，当前在线时长 $onlineDuration';
+  String get message =>
+      onlineDuration == null ? '认证成功' : '认证成功，当前在线时长 $onlineDuration';
 }
 
 /// 服务器要求确认“更换绑定设备”（resultCode=124）。

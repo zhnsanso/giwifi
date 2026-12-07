@@ -74,8 +74,8 @@ void main() {
       const Settings(username: 'u1', password: 'p1', remember: false),
     );
 
-    final raw = jsonDecode(await settingsFile().readAsString())
-        as Map<String, dynamic>;
+    final raw =
+        jsonDecode(await settingsFile().readAsString()) as Map<String, dynamic>;
     expect(raw.containsKey(Settings.keyUsername), isFalse);
     expect(raw.containsKey(Settings.keyPassword), isFalse);
 
