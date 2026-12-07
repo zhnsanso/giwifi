@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../common/errors.dart';
 import '../models/device_profile.dart';
 import '../services/auth_service.dart';
 import '../services/settings_service.dart';
@@ -120,16 +120,6 @@ class _HomePageState extends State<HomePage> {
     await SettingsService.appendLog(entry);
   }
 
-  String _friendlyError(Object e) {
-    if (e is SocketException) {
-      return '无法连接认证服务器，请确认已连接校园网 WiFi';
-    }
-    if (e is TimeoutException) {
-      return '连接认证服务器超时，请稍后重试';
-    }
-    return '请求异常：$e';
-  }
-
   // ================= 动作 =================
 
   Future<void> _doLogin() async {
@@ -186,7 +176,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       final msg = e is AuthCancelledException || auth.isCancelled
           ? '认证已停止'
-          : _friendlyError(e);
+          : userFacingMessage(e);
       setState(() {
         _resultMessage = msg;
         _resultSuccess = false;
@@ -302,7 +292,7 @@ class _HomePageState extends State<HomePage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _resultMessage = _friendlyError(e);
+        _resultMessage = userFacingMessage(e);
         _resultSuccess = false;
         _status = OnlineStatus.unknown;
       });
