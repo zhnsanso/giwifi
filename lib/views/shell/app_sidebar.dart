@@ -59,7 +59,7 @@ class AppSidebar extends StatelessWidget {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            'GiWiFi',
+                            'GiWiFi 助手',
                             style: AppTextStyle.headline.copyWith(
                               color: scheme.onSurface,
                             ),
@@ -222,7 +222,7 @@ Future<void> _showAbout(BuildContext context) {
     icon: AppIcons.about,
     title: kAppName,
     message: '版本 $kAppVersion\n\n'
-        'GiWiFi 校园网一键认证工具，支持设备类型切换、换绑确认与断线重连。\n\n'
+        'GiWiFi 校园网认证工具，支持设备类型切换、换绑确认与查看认证记录。\n\n'
         '仓库：$kRepoUrl',
   );
 }

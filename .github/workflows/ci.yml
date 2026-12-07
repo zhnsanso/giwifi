@@ -274,7 +274,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          app="build/macos/Build/Products/Release/giwifi_ua_switcher.app"
+          app="build/macos/Build/Products/Release/GiWiFi 助手.app"
           zip="build/GiWiFi-macOS-${ARCH}.zip"
           dmg="build/GiWiFi-macOS-${ARCH}.dmg"
           zip -qry "$zip" "$app"

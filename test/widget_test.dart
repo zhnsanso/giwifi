@@ -26,7 +26,7 @@ void main() {
     await tester.pumpWidget(GiWiFiApp(controller: controller));
     await tester.pumpAndSettle();
 
-    expect(find.text('GiWiFi'), findsOneWidget);
+    expect(find.text('GiWiFi 助手'), findsOneWidget);
     expect(find.text('一键认证'), findsOneWidget);
     expect(find.text('检查状态'), findsOneWidget);
     expect(find.text('最近记录'), findsOneWidget);

@@ -21,6 +21,9 @@ import sys
 import urllib.request
 from pathlib import Path
 
+# Windows 控制台常是 GBK，图标码点（私用区）无法打印，避免工具在最后一步中断。
+sys.stdout.reconfigure(errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "test" / "fonts"
 FLUTTER_ROOT = Path(os.environ.get("FLUTTER_ROOT", r"C:\flutter"))

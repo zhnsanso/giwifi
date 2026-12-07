@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Yanmo552" "\0"
-            VALUE "FileDescription", "GiWiFi Yi Jian Ren Zheng" "\0"
+            VALUE "CompanyName", "ZhnSansO" "\0"
+            VALUE "FileDescription", "GiWiFi 助手" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "giwifi_ua_switcher" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Yanmo552. All rights reserved." "\0"
-            VALUE "OriginalFilename", "giwifi_ua_switcher.exe" "\0"
-            VALUE "ProductName", "GiWiFi Yi Jian Ren Zheng" "\0"
+            VALUE "InternalName", "GiWiFi" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 ZhnSansO. All rights reserved." "\0"
+            VALUE "OriginalFilename", "GiWiFi.exe" "\0"
+            VALUE "ProductName", "GiWiFi 助手" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

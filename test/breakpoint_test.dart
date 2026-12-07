@@ -58,6 +58,6 @@ void main() {
     expect(find.byType(AppBottomNav), findsNothing);
     final sidebar = tester.widget<AppSidebar>(find.byType(AppSidebar));
     expect(sidebar.compact, isFalse);
-    expect(find.text('GiWiFi'), findsOneWidget);
+    expect(find.text('GiWiFi 助手'), findsOneWidget);
   });
 }

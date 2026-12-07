@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.giwifi_ua_switcher"
+    namespace = "io.github.zhnsanso.giwifi"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.giwifi_ua_switcher"
+        applicationId = "io.github.zhnsanso.giwifi"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
