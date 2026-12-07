@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../common/errors.dart';
+import '../core/auth_service.dart';
 import '../models/device_profile.dart';
-import '../services/auth_service.dart';
 import '../services/settings_service.dart';
 import '../theme.dart';
 

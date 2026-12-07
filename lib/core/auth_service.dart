@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import '../common/cancel_token.dart';
-import '../core/portal/login_outcome.dart';
-import '../core/portal/online_status.dart';
-import '../core/portal/portal_client.dart';
+import 'portal/login_outcome.dart';
+import 'portal/online_status.dart';
+import 'portal/portal_client.dart';
 
 export '../common/errors.dart' show AuthCancelledException;
-export '../core/portal/login_outcome.dart';
-export '../core/portal/online_status.dart';
+export 'portal/login_outcome.dart';
+export 'portal/online_status.dart';
 
 /// GiWiFi gportal 认证流程（零第三方依赖）。
 ///

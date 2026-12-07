@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:giwifi_ua_switcher/services/auth_service.dart';
+import 'package:giwifi_ua_switcher/core/auth_service.dart';
 
 String _formPage() => '''
 <html><body>
