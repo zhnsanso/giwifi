@@ -89,6 +89,11 @@ class SettingsRepository {
         data[Settings.keyProfileId] = settings.profileId;
         data[Settings.keyCustomUa] = settings.customUa;
         data[Settings.keyRemember] = settings.remember;
+        data[Settings.keyKeepAlive] = settings.keepAlive;
+        data[Settings.keyThemeMode] = settings.themeMode.name;
+        data[Settings.keySeedColor] = settings.seedColor;
+        data[Settings.keyColorStyle] = settings.colorStyle.name;
+        data[Settings.keyPureBlack] = settings.pureBlack;
         await _writeNow(data);
       });
 
@@ -101,8 +106,7 @@ class SettingsRepository {
         final data = await _readAll();
         final list = _parseLog(data[keyLog]);
         list.insert(0, entry);
-        data[keyLog] =
-            list.take(maxLogEntries).map((e) => e.toJson()).toList();
+        data[keyLog] = list.take(maxLogEntries).map((e) => e.toJson()).toList();
         await _writeNow(data);
       });
 

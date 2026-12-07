@@ -35,3 +35,18 @@ extension SurfaceColors on ColorScheme {
   /// 分隔线：`onSurface` 14%。
   Color get divider => onSurface.withValues(alpha: .14);
 }
+
+/// 让后代知道自己在哪一档表面上；组件不满足时回落到页层级。
+class SurfaceScope extends InheritedWidget {
+  const SurfaceScope({super.key, required this.level, required super.child});
+
+  final SurfaceLevel level;
+
+  static SurfaceLevel of(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<SurfaceScope>()?.level ??
+        SurfaceLevel.page;
+  }
+
+  @override
+  bool updateShouldNotify(SurfaceScope oldWidget) => level != oldWidget.level;
+}

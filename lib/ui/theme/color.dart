@@ -8,6 +8,10 @@ const Color kSeedBlue = Color(0xFF007AFF);
 /// 可选预设：原品牌金。
 const Color kSeedGold = Color(0xFFF3D223);
 
+/// 在给定填充色上取可读的前景（勾选标记等）。
+Color onColorFor(Color color) =>
+    color.computeLuminance() > .5 ? Colors.black : Colors.white;
+
 /// 危险操作色（iOS 红），与 `ColorScheme.error` 区分：error 表示失败状态，
 /// destructive 只用于「清空」「退出」这类不可撤销动作。
 const Color kDestructive = Color(0xFFFF3B30);
