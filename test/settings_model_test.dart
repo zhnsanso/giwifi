@@ -6,44 +6,16 @@ import 'package:giwifi_ua_switcher/core/settings_repository.dart';
 import 'package:giwifi_ua_switcher/enum/app_color_style.dart';
 import 'package:giwifi_ua_switcher/enum/app_theme_mode.dart';
 import 'package:giwifi_ua_switcher/models/settings.dart';
-import 'package:giwifi_ua_switcher/providers/auth_controller.dart';
-import 'package:giwifi_ua_switcher/providers/keep_alive_controller.dart';
-import 'package:giwifi_ua_switcher/providers/log_controller.dart';
-import 'package:giwifi_ua_switcher/providers/settings_controller.dart';
 
 void main() {
   late Directory dir;
 
   setUp(() async {
-    dir = await Directory.systemTemp.createTemp('giwifi_keepalive_test');
+    dir = await Directory.systemTemp.createTemp('giwifi_settings_test');
   });
 
   tearDown(() async {
     if (await dir.exists()) await dir.delete(recursive: true);
-  });
-
-  test('保活开关写入配置并可恢复', () async {
-    final repository = SettingsRepository(configDirOverride: dir.path);
-    final settings = SettingsController(repository);
-    await settings.load();
-    final logs = LogController(repository);
-    final auth = AuthController(logs: logs);
-    final keepAlive = KeepAliveController(settings: settings, auth: auth);
-    addTearDown(() {
-      keepAlive.dispose();
-      auth.dispose();
-      logs.dispose();
-      settings.dispose();
-    });
-
-    expect(keepAlive.enabled, isFalse);
-    await keepAlive.setEnabled(true);
-    expect(keepAlive.enabled, isTrue);
-    expect((await repository.load()).keepAlive, isTrue);
-
-    await keepAlive.setEnabled(false);
-    expect(keepAlive.enabled, isFalse);
-    expect((await repository.load()).keepAlive, isFalse);
   });
 
   test('自定义设备用填写的 UA，预设设备取内置 UA', () {

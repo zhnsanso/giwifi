@@ -64,14 +64,10 @@ class AuthController extends ChangeNotifier {
   }
 
   /// 执行一次完整认证；进度通过 [progressMessage] 实时更新。
-  ///
-  /// [autoSwitch] 用于保活重连：不弹“已在线”确认，直接下线并按当前设备类型
-  /// 重新认证，避免无人值守时卡在对话框上。
   Future<void> login({
     required Settings settings,
     required String userAgent,
     required String deviceLabel,
-    bool autoSwitch = false,
     Future<bool> Function(String info)? onRebindConfirm,
     Future<bool> Function()? onSwitchConfirm,
   }) async {
@@ -84,7 +80,7 @@ class AuthController extends ChangeNotifier {
     _message = null;
     _success = false;
     notifyListeners();
-    AppLog.info('auth', '开始认证：$deviceLabel${autoSwitch ? '（自动重连）' : ''}');
+    AppLog.info('auth', '开始认证：$deviceLabel');
 
     final auth = _createService(settings.serverUrl, settings.wlanAcName);
     _active = auth;
@@ -93,7 +89,6 @@ class AuthController extends ChangeNotifier {
         username: settings.username,
         password: settings.password,
         userAgent: userAgent,
-        autoSwitch: autoSwitch,
         onRebindConfirm: onRebindConfirm,
         onSwitchConfirm: onSwitchConfirm,
         onStage: (stage) {

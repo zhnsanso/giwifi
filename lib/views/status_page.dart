@@ -111,7 +111,6 @@ class _StatusPageState extends State<StatusPage> {
     );
     final settings = app.settings.settings;
     final device = DeviceCard(settings: settings, onSelect: _selectProfile);
-    final keepAlive = KeepAliveCard(controller: app);
     final network = NetworkCard(
       settings: settings,
       onOpenSettings: widget.onOpenSettings,
@@ -145,8 +144,6 @@ class _StatusPageState extends State<StatusPage> {
                           children: [
                             device,
                             const SizedBox(height: 12),
-                            keepAlive,
-                            const SizedBox(height: 12),
                             network,
                           ],
                         ),
@@ -164,8 +161,6 @@ class _StatusPageState extends State<StatusPage> {
                 recent,
                 const SizedBox(height: 12),
                 device,
-                const SizedBox(height: 12),
-                keepAlive,
                 const SizedBox(height: 12),
                 network,
               ],

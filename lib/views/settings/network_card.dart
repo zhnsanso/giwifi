@@ -2,23 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../../ui/components/app_card.dart';
 import '../../ui/components/app_text_field.dart';
-import '../../ui/components/setting_row.dart';
 import 'settings_widgets.dart';
 
-/// 设置页的网络分组：服务器、AC、保活开关。
+/// 设置页的网络分组：服务器、AC 名称。
 class SettingsNetworkCard extends StatelessWidget {
   const SettingsNetworkCard({
     super.key,
     required this.server,
     required this.acName,
-    required this.keepAlive,
-    required this.onKeepAliveChanged,
   });
 
   final TextEditingController server;
   final TextEditingController acName;
-  final bool keepAlive;
-  final ValueChanged<bool> onKeepAliveChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -48,14 +43,6 @@ class SettingsNetworkCard extends StatelessWidget {
               bare: true,
               monospace: true,
               hint: 'GiWiFi_lnsfHG',
-            ),
-          ),
-          SettingRow(
-            title: '断线自动重连',
-            subtitle: '每 60 秒检测一次，掉线无人值守重连',
-            trailing: AppSwitch(
-              value: keepAlive,
-              onChanged: onKeepAliveChanged,
             ),
           ),
         ],

@@ -15,7 +15,6 @@ class Settings {
     this.profileId = 'pc',
     this.customUa = '',
     this.remember = true,
-    this.keepAlive = false,
     this.themeMode = AppThemeMode.system,
     this.seedColor = defaultSeedColor,
     this.colorStyle = AppColorStyle.vivid,
@@ -33,7 +32,6 @@ class Settings {
   static const String keyProfileId = 'profile_id';
   static const String keyCustomUa = 'custom_ua';
   static const String keyRemember = 'remember';
-  static const String keyKeepAlive = 'keep_alive';
   static const String keyThemeMode = 'theme_mode';
   static const String keySeedColor = 'seed_color';
   static const String keyColorStyle = 'color_style';
@@ -46,7 +44,6 @@ class Settings {
   final String profileId;
   final String customUa;
   final bool remember;
-  final bool keepAlive;
   final AppThemeMode themeMode;
   final int seedColor;
   final AppColorStyle colorStyle;
@@ -72,7 +69,6 @@ class Settings {
     String? profileId,
     String? customUa,
     bool? remember,
-    bool? keepAlive,
     AppThemeMode? themeMode,
     int? seedColor,
     AppColorStyle? colorStyle,
@@ -86,7 +82,6 @@ class Settings {
       profileId: profileId ?? this.profileId,
       customUa: customUa ?? this.customUa,
       remember: remember ?? this.remember,
-      keepAlive: keepAlive ?? this.keepAlive,
       themeMode: themeMode ?? this.themeMode,
       seedColor: seedColor ?? this.seedColor,
       colorStyle: colorStyle ?? this.colorStyle,
@@ -102,7 +97,6 @@ class Settings {
         keyProfileId: profileId,
         keyCustomUa: customUa,
         keyRemember: remember,
-        keyKeepAlive: keepAlive,
         keyThemeMode: themeMode.name,
         keySeedColor: seedColor,
         keyColorStyle: colorStyle.name,
@@ -143,7 +137,6 @@ class Settings {
       profileId: readString(keyProfileId, 'pc'),
       customUa: readString(keyCustomUa, ''),
       remember: readBool(keyRemember, true),
-      keepAlive: readBool(keyKeepAlive, false),
       themeMode: readEnum(
         AppThemeMode.values,
         keyThemeMode,

@@ -85,7 +85,6 @@ class AuthService {
   // ================= 一键认证（含换绑 + 冷却 + 二次认证） =================
 
   /// [onRebindConfirm]：需要换绑时回调，返回 true 表示用户确认；
-  /// [autoSwitch]：无人值守的自动重连，跳过“已在线”确认直接下线切换；
   /// [onStage]：流程进度回调，只报告阶段，结局仍由返回值表达。
   Future<LoginOutcome> login({
     required String username,
@@ -94,7 +93,6 @@ class AuthService {
     String accountType = '2',
     Future<bool> Function(String rebindInfo)? onRebindConfirm,
     Future<bool> Function()? onSwitchConfirm,
-    bool autoSwitch = false,
     void Function(LoginStage stage)? onStage,
   }) async {
     _resetSession();
@@ -123,7 +121,7 @@ class AuthService {
       if (result is AlreadyOnline) {
         // 已在线并不能证明账号密码正确。询问用户是否下线切换；
         // 取消或注销失败时都按“未完成认证”返回，绝不显示认证成功。
-        final confirmed = autoSwitch ||
+        final confirmed =
             await (onSwitchConfirm?.call() ?? Future<bool>.value(false));
         if (!confirmed) {
           return const LoginFailed(

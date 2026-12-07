@@ -77,6 +77,8 @@ class SettingsRepository {
 
   Future<void> save(Settings settings) => _serialized(() async {
         final data = await _readAll();
+        // 已移除的保活开关，旧配置残留会在下次保存时清掉。
+        data.remove('keep_alive');
         if (settings.remember) {
           data[Settings.keyUsername] = settings.username;
           data[Settings.keyPassword] = settings.password;
@@ -89,7 +91,6 @@ class SettingsRepository {
         data[Settings.keyProfileId] = settings.profileId;
         data[Settings.keyCustomUa] = settings.customUa;
         data[Settings.keyRemember] = settings.remember;
-        data[Settings.keyKeepAlive] = settings.keepAlive;
         data[Settings.keyThemeMode] = settings.themeMode.name;
         data[Settings.keySeedColor] = settings.seedColor;
         data[Settings.keyColorStyle] = settings.colorStyle.name;

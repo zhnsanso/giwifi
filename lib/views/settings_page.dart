@@ -72,7 +72,6 @@ class _SettingsPageState extends State<SettingsPage> {
       profileId: _profileId,
       customUa: _customUa.text.trim(),
       remember: _remember,
-      keepAlive: _settings.keepAlive,
       themeMode: _settings.themeMode,
       seedColor: _settings.seedColor,
       colorStyle: _settings.colorStyle,
@@ -135,8 +134,6 @@ class _SettingsPageState extends State<SettingsPage> {
           SettingsNetworkCard(
             server: _server,
             acName: _acName,
-            keepAlive: _app.keepAlive.enabled,
-            onKeepAliveChanged: _app.keepAlive.setEnabled,
           ),
           AppearanceCard(settings: _settings, onUpdate: _saveAppearance),
           AboutCard(onOpenRepo: _openRepo),

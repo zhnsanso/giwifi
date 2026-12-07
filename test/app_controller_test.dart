@@ -21,7 +21,6 @@ class _FakeAuthService extends AuthService {
   final LoginOutcome outcome;
   final Object? error;
   final OnlineStatus status;
-  bool? sawAutoSwitch;
 
   @override
   Future<LoginOutcome> login({
@@ -31,10 +30,8 @@ class _FakeAuthService extends AuthService {
     String accountType = '2',
     Future<bool> Function(String rebindInfo)? onRebindConfirm,
     Future<bool> Function()? onSwitchConfirm,
-    bool autoSwitch = false,
     void Function(LoginStage stage)? onStage,
   }) async {
-    sawAutoSwitch = autoSwitch;
     onStage?.call(LoginStage.submitting);
     if (error != null) throw error!;
     return outcome;
@@ -58,7 +55,6 @@ class _SlowAuthService extends AuthService {
     String accountType = '2',
     Future<bool> Function(String rebindInfo)? onRebindConfirm,
     Future<bool> Function()? onSwitchConfirm,
-    bool autoSwitch = false,
     void Function(LoginStage stage)? onStage,
   }) async {
     onStage?.call(LoginStage.submitting);
@@ -218,19 +214,5 @@ void main() {
     expect(auth.busy, isFalse);
     expect(auth.stage, LoginStage.done);
     expect(auth.message, contains('认证成功'));
-  });
-
-  test('保活认证把 autoSwitch 透传给 AuthService', () async {
-    final fake = _FakeAuthService();
-    final auth = AuthController(logs: logs, createService: (_, __) => fake);
-
-    await auth.login(
-      settings: const Settings(username: 'u', password: 'p'),
-      userAgent: 'UA',
-      deviceLabel: '电脑',
-      autoSwitch: true,
-    );
-
-    expect(fake.sawAutoSwitch, isTrue);
   });
 }

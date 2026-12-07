@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../models/device_profile.dart';
 import '../../models/settings.dart';
-import '../../providers/app_controller.dart';
 import '../../ui/components/app_card.dart';
 import '../../ui/components/setting_row.dart';
 import '../../ui/icons.dart';
@@ -61,27 +60,6 @@ class DeviceCard extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class KeepAliveCard extends StatelessWidget {
-  const KeepAliveCard({super.key, required this.controller});
-
-  final AppController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: SettingRow(
-        title: '断线自动重连',
-        subtitle: '每 60 秒检测一次，掉线无人值守重连',
-        trailing: AppSwitch(
-          value: controller.keepAlive.enabled,
-          onChanged: controller.keepAlive.setEnabled,
-        ),
       ),
     );
   }

@@ -29,7 +29,6 @@ void main() {
     expect(find.text('GiWiFi'), findsOneWidget);
     expect(find.text('一键认证'), findsOneWidget);
     expect(find.text('检查状态'), findsOneWidget);
-    expect(find.text('断线自动重连'), findsOneWidget);
     expect(find.text('最近记录'), findsOneWidget);
     expect(find.text('当前设备'), findsOneWidget);
 
