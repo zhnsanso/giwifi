@@ -1,91 +1,36 @@
-import 'dart:convert';
-import 'dart:io';
+import '../core/settings_repository.dart';
+import '../models/log_entry.dart';
+import '../models/settings.dart';
 
-import 'package:path_provider/path_provider.dart';
+export '../models/log_entry.dart';
+export '../models/settings.dart';
 
-/// 一次认证操作的日志条目
-class LogEntry {
-  const LogEntry({
-    required this.time,
-    required this.device,
-    required this.success,
-    required this.message,
-  });
-
-  final DateTime time;
-  final String device;
-  final bool success;
-  final String message;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'time': time.millisecondsSinceEpoch,
-        'device': device,
-        'success': success,
-        'message': message,
-      };
-
-  factory LogEntry.fromJson(Map<String, dynamic> json) => LogEntry(
-        time: DateTime.fromMillisecondsSinceEpoch(json['time'] as int? ?? 0),
-        device: json['device'] as String? ?? '',
-        success: json['success'] as bool? ?? false,
-        message: json['message'] as String? ?? '',
-      );
-}
-
-/// 本地设置与操作日志（JSON 文件持久化）。
-///
-/// 存储位置：Windows 优先沿用 %APPDATA%，其他平台使用 Flutter
-/// 官方提供的应用支持目录，确保 Android 写入应用自己的持久化沙盒。
-///
-/// 注意：密码以明文保存在本机配置文件中，请仅在个人设备上使用。
+/// 兼容门面：P1 期间保留旧的静态 API，内部委托 [SettingsRepository]。
+/// P2 结束后改用构造注入的仓储。
 class SettingsService {
-  static const String kUsername = 'username';
-  static const String kPassword = 'password';
-  static const String kServerUrl = 'server_url';
-  static const String kWlanAcName = 'wlan_ac_name';
-  static const String kProfileId = 'profile_id';
-  static const String kCustomUa = 'custom_ua';
-  static const String kRemember = 'remember';
-  static const String kLog = 'log';
+  static const String kUsername = Settings.keyUsername;
+  static const String kPassword = Settings.keyPassword;
+  static const String kServerUrl = Settings.keyServerUrl;
+  static const String kWlanAcName = Settings.keyWlanAcName;
+  static const String kProfileId = Settings.keyProfileId;
+  static const String kCustomUa = Settings.keyCustomUa;
+  static const String kRemember = Settings.keyRemember;
+  static const String kLog = SettingsRepository.keyLog;
   static const int kMaxLog = 50;
 
   /// 测试专用：覆盖配置目录（正常使用请保持为 null）。
   static String? configDirOverride;
 
-  static Future<String> _configDir() async {
-    final override = configDirOverride;
-    if (override != null && override.isNotEmpty) return override;
-    final appData = Platform.environment['APPDATA'];
-    if (Platform.isWindows && appData != null && appData.isNotEmpty) {
-      return '$appData${Platform.pathSeparator}giwifi_ua_switcher';
+  static SettingsRepository? _repository;
+  static String? _repositoryDir;
+
+  static SettingsRepository get _repo {
+    final dir = configDirOverride;
+    if (_repository == null || _repositoryDir != dir) {
+      _repository = SettingsRepository(configDirOverride: dir);
+      _repositoryDir = dir;
     }
-    final supportDir = await getApplicationSupportDirectory();
-    return '${supportDir.path}${Platform.pathSeparator}giwifi_ua_switcher';
-  }
-
-  static Future<File> _configFile() async {
-    final dir = Directory(await _configDir());
-    await dir.create(recursive: true);
-    return File(
-      '${dir.path}${Platform.pathSeparator}settings.json',
-    );
-  }
-
-  static Future<Map<String, dynamic>> _readAll() async {
-    try {
-      final file = await _configFile();
-      if (!await file.exists()) return <String, dynamic>{};
-      final raw = await file.readAsString();
-      final data = jsonDecode(raw);
-      return data is Map<String, dynamic> ? data : <String, dynamic>{};
-    } catch (_) {
-      return <String, dynamic>{};
-    }
-  }
-
-  static Future<void> _writeAll(Map<String, dynamic> data) async {
-    final file = await _configFile();
-    await file.writeAsString(jsonEncode(data), flush: true);
+    return _repository!;
   }
 
   static Future<void> saveLoginInfo({
@@ -96,60 +41,36 @@ class SettingsService {
     required String profileId,
     required String customUa,
     required bool remember,
-  }) async {
-    final data = await _readAll();
-    if (remember) {
-      data[kUsername] = username;
-      data[kPassword] = password;
-    } else {
-      data.remove(kUsername);
-      data.remove(kPassword);
-    }
-    data[kServerUrl] = serverUrl;
-    data[kWlanAcName] = wlanAcName;
-    data[kProfileId] = profileId;
-    data[kCustomUa] = customUa;
-    data[kRemember] = remember;
-    await _writeAll(data);
+  }) {
+    return _repo.save(
+      Settings(
+        username: username,
+        password: password,
+        serverUrl: serverUrl,
+        wlanAcName: wlanAcName,
+        profileId: profileId,
+        customUa: customUa,
+        remember: remember,
+      ),
+    );
   }
 
   static Future<Map<String, Object>> loadLoginInfo() async {
-    final data = await _readAll();
+    final settings = await _repo.load();
     return <String, Object>{
-      kUsername: data[kUsername] as String? ?? '',
-      kPassword: data[kPassword] as String? ?? '',
-      kServerUrl: data[kServerUrl] as String? ?? 'http://100.100.9.2',
-      kWlanAcName: data[kWlanAcName] as String? ?? 'GiWiFi_lnsfHG',
-      kProfileId: data[kProfileId] as String? ?? 'pc',
-      kCustomUa: data[kCustomUa] as String? ?? '',
-      kRemember: data[kRemember] as bool? ?? true,
+      kUsername: settings.username,
+      kPassword: settings.password,
+      kServerUrl: settings.serverUrl,
+      kWlanAcName: settings.wlanAcName,
+      kProfileId: settings.profileId,
+      kCustomUa: settings.customUa,
+      kRemember: settings.remember,
     };
   }
 
-  static Future<List<LogEntry>> loadLog() async {
-    final data = await _readAll();
-    final raw = data[kLog];
-    if (raw is! List) return <LogEntry>[];
-    try {
-      return raw
-          .map((e) => LogEntry.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return <LogEntry>[];
-    }
-  }
+  static Future<List<LogEntry>> loadLog() => _repo.loadLog();
 
-  static Future<void> appendLog(LogEntry entry) async {
-    final data = await _readAll();
-    final list = <LogEntry>[entry, ...await loadLog()];
-    final kept = list.take(kMaxLog).toList();
-    data[kLog] = kept.map((e) => e.toJson()).toList();
-    await _writeAll(data);
-  }
+  static Future<void> appendLog(LogEntry entry) => _repo.appendLog(entry);
 
-  static Future<void> clearLog() async {
-    final data = await _readAll();
-    data.remove(kLog);
-    await _writeAll(data);
-  }
+  static Future<void> clearLog() => _repo.clearLog();
 }
