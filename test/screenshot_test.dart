@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:giwifi_ua_switcher/pages/home_page.dart';
+import 'package:giwifi_ua_switcher/views/home_page.dart';
 import 'package:giwifi_ua_switcher/providers/app_controller.dart';
 import 'package:giwifi_ua_switcher/theme.dart';
 

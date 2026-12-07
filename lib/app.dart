@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'pages/home_page.dart';
+import 'views/home_page.dart';
 import 'providers/app_controller.dart';
 import 'providers/app_scope.dart';
 import 'theme.dart';
