@@ -26,8 +26,6 @@ android/key.properties
 **/generated_config.cmake
 *_log.txt
 
-# .NET Windows lightweight app
-windows-lite/bin/
-windows-lite/obj/
+# 构建产物
 dist/
 publish/
