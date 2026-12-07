@@ -17,8 +17,9 @@
   P1、P2 的旧 golden 已由 P3 的 4 张状态页 golden 接替。
 - `core/`、`common/`、`models/`、`providers/`、`views/`、`ui/`、`enum/` 均已建立，目录已定型，
   **不要预建空目录**；状态、设置、记录三页分别配 `views/status/`、`views/settings/` 分组。
-- `linux/` 尚不存在（P4 生成）；`ios/` 仍在，P4 删除；`windows-lite/` 已移除。
-- CI 只有 `.github/workflows/apple.yml`（Apple 构建，P4 收窄为 macOS）；`ci.yml` 属于 P4 待办。
+- `linux/` 已生成；`ios/` 已删除；`windows-lite/` 已移除。
+- `.github/workflows/ci.yml` 覆盖 analyze、Windows 全量测试与四平台发布构建；
+  `apple.yml` 只负责 macOS 的 zip / dmg 与 tag Release。
 - `flutter analyze` 当前基线是 38 条 `material.dart` 弃用 info（每个 import 一条）；不要用 `ignore`
   掩盖，也不要擅自迁移。
 

@@ -71,7 +71,7 @@ P3 完成后，`lib/` 有 63 个 Dart 文件、4,467 行；测试 18 个文件�
 | `lib/enum/*.dart` | 7 | 主题模式与色彩风格 |
 
 `assets/fonts/` 只剩 274 KB 的 `JetBrainsMono-Regular.ttf` 与 OFL 许可；界面字体走系统默认，
-MiSans 已删除。
+MiSans 已删除。平台目录只剩 `android/`、`windows/`、`linux/`、`macos/` 的默认 runner，`ios/` 已移除。
 
 ### P0 基线（2026-12-07）
 
@@ -320,7 +320,7 @@ String userFacingMessage(Object error);
 | P1 ✅ | 视图之下：`utils/*` → `core/*`；`LoginResult` → sealed `LoginOutcome`；`Settings` + `SettingsRepository`（原子写 + 单写队列）；`AuthService` 拆 `PortalClient` 与流程层；`CancelToken`；`common/` 错误漏斗。视图只把 `_friendlyError` 换成 `userFacingMessage`，布局未动。 | 已完成：38 个用例全绿（新增仓储、`CancelToken`、错误漏斗、穷尽 switch）；golden 哈希未变 |
 | P2 ✅ | 已完成：`providers/`（`AppController` + 三个子控制器 + `AppScope`）；`views/home/*` 九个区块组件；`onStatus` → `LoginStage` + `autoSwitch`；`AppLog`；`SettingsService` 删除 | 已完成：49 个用例全绿；golden 哈希未变（`8a0cad8f…` / `574b7480…`） |
 | P3 ✅ | 已完成：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；设置页与状态页按分组拆分；MiSans → 系统字体 + JetBrainsMono | 已完成：73 个用例全绿；4 张 golden 重生成并人工比对；断点、主题、保活、格式化测试 |
-| P4 | 平台与收口：删 `ios/`；生成 `linux/`；`apple.yml` 收窄为 macOS；`ci.yml` 矩阵；lint 规则；`analyze` 收口 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
+| P4 🟡 | 平台与收口：已删 `ios/`、生成 `linux/`；`apple.yml` 收窄为 macOS；`ci.yml` 覆盖分析、测试与四平台构建；lint 已收紧。待移动端真机或首轮 CI 回归 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
 
 阶段纪律：
 
@@ -429,6 +429,7 @@ P3 实际落地的测试：
   `vector_math`、`cupertino_ui`。迁移是纯机械替换，但会与新界面重写叠加成一个大 diff。
   当前保持 `material.dart`，接受 38 条 info（每个 import 一条）；若 P4 时弃用升为 warning，
   或 `material.dart` 被移除，再迁移。
-- **SDK 版本固定**：本机是 mise 管理的 Flutter 3.50.2；是否在仓库内 pin（`mise.toml` / `.fvmrc`）
-  随 P4 的 `ci.yml` 一起决定。`pubspec.yaml` 的 `sdk: ^3.5.0` 暂不改。
+- **SDK 版本固定**：本机是 mise 管理的 Flutter 3.50.2；`ci.yml` 已把 `FLUTTER_VERSION` 固定为
+  3.50.2 并缓存。仓库暂不增加 `mise.toml` / `.fvmrc`，避免与开发者本机工具链重复。
+  `pubspec.yaml` 的 `sdk: ^3.5.0` 暂不改。
 - **移动端回归责任**：本机为 Windows，Android 行为只能靠 CI 或真机验证。
