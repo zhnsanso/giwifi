@@ -3,9 +3,9 @@ analyzer:
     - tool/**
     - build/**
     - android/**
-    - ios/**
     - windows/**
     - macos/**
+    - linux/**
 linter:
   rules:
     - prefer_const_constructors
