@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:giwifi_ua_switcher/pages/home_page.dart';
-import 'package:giwifi_ua_switcher/services/settings_service.dart';
+import 'package:giwifi_ua_switcher/providers/app_controller.dart';
 import 'package:giwifi_ua_switcher/theme.dart';
 
 /// 加载子集化的真实字体（Noto Sans SC + MaterialIcons），
@@ -28,31 +28,35 @@ ThemeData _withUiFont(ThemeData base) {
   );
 }
 
-Future<void> _pumpApp(WidgetTester tester, Size size) async {
+Future<void> _pumpApp(WidgetTester tester, Size size, String configDir) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
+  final controller = AppController.production(configDirOverride: configDir);
+  // 仓储读盘是真实 I/O，必须跑在 runAsync 里，否则 fake-async 会死锁。
+  await tester.runAsync(controller.load);
+  addTearDown(controller.dispose);
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: _withUiFont(buildGiWiFiTheme()),
-      home: const HomePage(),
+      home: HomePage(controller: controller),
     ),
   );
   await tester.pumpAndSettle();
 }
 
 void main() {
+  late Directory tmp;
+
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await _loadUiFonts();
   });
 
   setUp(() {
-    final tmp = Directory.systemTemp.createTempSync('giwifi_golden');
-    SettingsService.configDirOverride = tmp.path;
+    tmp = Directory.systemTemp.createTempSync('giwifi_golden');
     addTearDown(() {
-      SettingsService.configDirOverride = null;
       try {
         tmp.deleteSync(recursive: true);
       } catch (_) {}
@@ -60,7 +64,7 @@ void main() {
   });
 
   testWidgets('桌面窗口截图（含在线检测提示）', (WidgetTester tester) async {
-    await _pumpApp(tester, const Size(1100, 1040));
+    await _pumpApp(tester, const Size(1100, 1040), tmp.path);
     await tester.tap(find.text('检查状态'));
     await tester.pumpAndSettle();
     await expectLater(
@@ -70,7 +74,7 @@ void main() {
   });
 
   testWidgets('手机窗口截图（自定义 UA 面板展开）', (WidgetTester tester) async {
-    await _pumpApp(tester, const Size(420, 920));
+    await _pumpApp(tester, const Size(420, 920), tmp.path);
     await tester.tap(find.text('自定义'));
     await tester.pumpAndSettle();
     await expectLater(

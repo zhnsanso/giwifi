@@ -1,10 +1,10 @@
 // 独立自检脚本：不依赖任何第三方包，可用 SDK 自带的 dart 直接运行。
 // 用法: dart run tool/selfcheck.dart
+// 只覆盖不依赖 Flutter 的协议原语；配置与日志读写见 test/settings_repository_test.dart。
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../lib/services/settings_service.dart';
 import '../lib/core/aes.dart';
 import '../lib/core/portal/form.dart';
 import '../lib/core/portal/html.dart';
@@ -35,55 +35,6 @@ Uint8List _fromHex(String hex) {
     bytes.add(int.parse(hex.substring(i, i + 2), radix: 16));
   }
   return Uint8List.fromList(bytes);
-}
-
-Future<void> _testStorage() async {
-  final tmp = Directory.systemTemp.createTempSync('giwifi_selfcheck');
-  SettingsService.configDirOverride = tmp.path;
-  try {
-    await SettingsService.saveLoginInfo(
-      username: 'u1',
-      password: 'p1',
-      serverUrl: 'http://x',
-      profileId: 'ipad',
-      customUa: 'ua1',
-      remember: true,
-    );
-    final s = await SettingsService.loadLoginInfo();
-    _eq(s[SettingsService.kUsername], 'u1', '存储: 保存/读取用户名');
-    _eq(s[SettingsService.kProfileId], 'ipad', '存储: 保存/读取设备类型');
-
-    await SettingsService.appendLog(
-      LogEntry(
-        time: DateTime(2026, 8, 13, 12),
-        device: '电脑',
-        success: true,
-        message: 'ok',
-      ),
-    );
-    final log = await SettingsService.loadLog();
-    _eq(log.length, 1, '存储: 日志追加');
-    _eq(log.first.message, 'ok', '存储: 日志内容');
-
-    await SettingsService.clearLog();
-    _eq((await SettingsService.loadLog()).length, 0, '存储: 日志清除');
-
-    await SettingsService.saveLoginInfo(
-      username: 'u2',
-      password: 'p2',
-      serverUrl: 'http://y',
-      profileId: 'pc',
-      customUa: '',
-      remember: false,
-    );
-    final s2 = await SettingsService.loadLoginInfo();
-    _eq(s2[SettingsService.kUsername], '', '存储: 取消记住后清除账号');
-  } finally {
-    final old = Platform.environment['APPDATA'] ?? '';
-    try {
-      tmp.deleteSync(recursive: true);
-    } catch (_) {}
-  }
 }
 
 Future<void> main() async {
@@ -162,7 +113,7 @@ Future<void> main() async {
     '完整链路: 表单加密与参考实现对拍',
   );
 
-  // 4. HTML hidden input 解析
+  // 5. HTML hidden input 解析
   const html = '<input type="hidden" name="sign" value="a/b+c=d">'
       '<input type="hidden" name="sta_ip" value="10.12.224.224">'
       '<input type="text" name="user_account" value="ignored">'
@@ -172,9 +123,6 @@ Future<void> main() async {
   _eq(hidden['sta_ip'], '10.12.224.224', 'HTML: 提取 sta_ip');
   _eq(hidden.containsKey('user_account'), false, 'HTML: 忽略非 hidden');
   _eq(hidden['iv'], 'ffac952f576cf411', 'HTML: 提取 iv');
-
-  // 5. 本地存储读写
-  await _testStorage();
 
   stdout.writeln('');
   if (_failures == 0) {

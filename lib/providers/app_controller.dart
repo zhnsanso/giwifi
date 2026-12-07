@@ -20,9 +20,9 @@ class AppController extends ChangeNotifier {
     logs.addListener(notifyListeners);
   }
 
-  /// 生产环境的默认装配。
-  factory AppController.production() {
-    final repository = SettingsRepository();
+  /// 生产环境的默认装配；[configDirOverride] 只用于测试与自检。
+  factory AppController.production({String? configDirOverride}) {
+    final repository = SettingsRepository(configDirOverride: configDirOverride);
     final logs = LogController(repository);
     return AppController(
       settings: SettingsController(repository),

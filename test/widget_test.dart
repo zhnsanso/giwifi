@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:giwifi_ua_switcher/main.dart';
-import 'package:giwifi_ua_switcher/services/settings_service.dart';
+import 'package:giwifi_ua_switcher/providers/app_controller.dart';
 
 void main() {
   testWidgets('主界面渲染冒烟测试', (WidgetTester tester) async {
@@ -13,15 +13,17 @@ void main() {
     addTearDown(tester.view.reset);
 
     final tmp = Directory.systemTemp.createTempSync('giwifi_widget_test');
-    SettingsService.configDirOverride = tmp.path;
+    final controller = AppController.production(configDirOverride: tmp.path);
+    // 仓储读盘是真实 I/O，必须跑在 runAsync 里，否则 fake-async 会死锁。
+    await tester.runAsync(controller.load);
     addTearDown(() {
-      SettingsService.configDirOverride = null;
+      controller.dispose();
       try {
         tmp.deleteSync(recursive: true);
       } catch (_) {}
     });
 
-    await tester.pumpWidget(const GiWiFiApp());
+    await tester.pumpWidget(GiWiFiApp(controller: controller));
     await tester.pumpAndSettle();
 
     expect(find.text('GiWiFi 一键认证'), findsOneWidget);
@@ -46,15 +48,17 @@ void main() {
     addTearDown(tester.view.reset);
 
     final tmp = Directory.systemTemp.createTempSync('giwifi_widget_test2');
-    SettingsService.configDirOverride = tmp.path;
+    final controller = AppController.production(configDirOverride: tmp.path);
+    // 仓储读盘是真实 I/O，必须跑在 runAsync 里，否则 fake-async 会死锁。
+    await tester.runAsync(controller.load);
     addTearDown(() {
-      SettingsService.configDirOverride = null;
+      controller.dispose();
       try {
         tmp.deleteSync(recursive: true);
       } catch (_) {}
     });
 
-    await tester.pumpWidget(const GiWiFiApp());
+    await tester.pumpWidget(GiWiFiApp(controller: controller));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('检查状态'));

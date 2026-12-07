@@ -1,19 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../common/errors.dart';
-import '../core/auth_service.dart';
+import '../core/auth_service.dart' show OnlineStatus;
+import '../core/platform/open_url.dart';
 import '../models/device_profile.dart';
-import '../services/settings_service.dart';
+import '../models/settings.dart';
+import '../providers/app_controller.dart';
+import '../providers/auth_controller.dart';
+import '../providers/log_controller.dart';
 import '../theme.dart';
 
 /// 项目仓库地址（右上角入口按钮跳转）。
 const String kRepoUrl = 'https://github.com/Eternite-0/LNU_Giwifi_HG';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, required this.controller});
+
+  final AppController controller;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -22,44 +26,37 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final TextEditingController _usernameCtrl = TextEditingController();
   final TextEditingController _passwordCtrl = TextEditingController();
-  final TextEditingController _serverCtrl = TextEditingController(
-    text: 'http://100.100.9.2',
-  );
-  final TextEditingController _acNameCtrl = TextEditingController(
-    text: 'GiWiFi_lnsfHG',
-  );
+  final TextEditingController _serverCtrl = TextEditingController();
+  final TextEditingController _acNameCtrl = TextEditingController();
   final TextEditingController _customUaCtrl = TextEditingController();
 
   String _profileId = 'pc';
   bool _remember = true;
   bool _obscurePassword = true;
-  bool _busy = false;
-  bool _checking = false;
   bool _keepAlive = false;
-
-  String? _resultMessage;
-  bool _resultSuccess = false;
-  OnlineStatus? _status;
-
-  List<LogEntry> _log = <LogEntry>[];
   Timer? _keepAliveTimer;
-  AuthService? _activeAuth;
 
-  AuthService get _auth => AuthService(
-        baseUrl: _serverCtrl.text.trim(),
-        wlanAcName: _acNameCtrl.text.trim(),
-      );
+  AppController get _app => widget.controller;
+  AuthController get _auth => _app.auth;
+  LogController get _logs => _app.logs;
 
   @override
   void initState() {
     super.initState();
-    _loadSettings();
+    final settings = _app.settings.settings;
+    _usernameCtrl.text = settings.username;
+    _passwordCtrl.text = settings.password;
+    _serverCtrl.text = settings.serverUrl;
+    _acNameCtrl.text = settings.wlanAcName;
+    _customUaCtrl.text = settings.customUa;
+    _profileId = settings.profileId;
+    _remember = settings.remember;
   }
 
   @override
   void dispose() {
     _keepAliveTimer?.cancel();
-    _activeAuth?.cancel();
+    _auth.abort();
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();
     _serverCtrl.dispose();
@@ -81,24 +78,7 @@ class _HomePageState extends State<HomePage> {
 
   // ================= 数据 =================
 
-  Future<void> _loadSettings() async {
-    final s = await SettingsService.loadLoginInfo();
-    if (!mounted) return;
-    setState(() {
-      _usernameCtrl.text = s[SettingsService.kUsername] as String;
-      _passwordCtrl.text = s[SettingsService.kPassword] as String;
-      _serverCtrl.text = s[SettingsService.kServerUrl] as String;
-      _acNameCtrl.text = s[SettingsService.kWlanAcName] as String;
-      _profileId = s[SettingsService.kProfileId] as String;
-      _customUaCtrl.text = s[SettingsService.kCustomUa] as String;
-      _remember = s[SettingsService.kRemember] as bool;
-    });
-    final log = await SettingsService.loadLog();
-    if (!mounted) return;
-    setState(() => _log = log);
-  }
-
-  Future<void> _saveSettings() => SettingsService.saveLoginInfo(
+  Settings _draftSettings() => Settings(
         username: _usernameCtrl.text.trim(),
         password: _passwordCtrl.text,
         serverUrl: _serverCtrl.text.trim(),
@@ -108,24 +88,19 @@ class _HomePageState extends State<HomePage> {
         remember: _remember,
       );
 
+  Future<void> _saveSettings() => _app.settings.save(_draftSettings());
+
   void _showSnack(String message) {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _appendLog(LogEntry entry) async {
-    if (!mounted) return;
-    setState(() => _log.insert(0, entry));
-    await SettingsService.appendLog(entry);
-  }
-
   // ================= 动作 =================
 
   Future<void> _doLogin() async {
-    final username = _usernameCtrl.text.trim();
-    final password = _passwordCtrl.text;
-    if (username.isEmpty || password.isEmpty) {
+    final settings = _draftSettings();
+    if (settings.username.isEmpty || settings.password.isEmpty) {
       _showSnack('请先填写账号和密码');
       return;
     }
@@ -135,65 +110,14 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
-    setState(() {
-      _busy = true;
-      _resultMessage = null;
-    });
     await _saveSettings();
-
-    final auth = _auth;
-    _activeAuth = auth;
-    try {
-      final result = await auth.login(
-        username: username,
-        password: password,
-        userAgent: profile.userAgent,
-        onStatus: (status) {
-          if (!mounted) return;
-          setState(() {
-            _resultMessage = status;
-            _resultSuccess = false;
-          });
-        },
-        onRebindConfirm: _confirmRebindDialog,
-        onSwitchConfirm: _confirmSwitchDialog,
-      );
-      if (!mounted) return;
-      setState(() {
-        _resultMessage = result.message;
-        _resultSuccess = result.success;
-        _status = result.success ? OnlineStatus.online : OnlineStatus.offline;
-      });
-      await _appendLog(
-        LogEntry(
-          time: DateTime.now(),
-          device: profile.label,
-          success: result.success,
-          message: result.message,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      final msg = e is AuthCancelledException || auth.isCancelled
-          ? '认证已停止'
-          : userFacingMessage(e);
-      setState(() {
-        _resultMessage = msg;
-        _resultSuccess = false;
-        _status = OnlineStatus.unknown;
-      });
-      await _appendLog(
-        LogEntry(
-          time: DateTime.now(),
-          device: profile.label,
-          success: false,
-          message: msg,
-        ),
-      );
-    } finally {
-      if (identical(_activeAuth, auth)) _activeAuth = null;
-      if (mounted) setState(() => _busy = false);
-    }
+    await _auth.login(
+      settings: _draftSettings(),
+      userAgent: profile.userAgent,
+      deviceLabel: profile.label,
+      onRebindConfirm: _confirmRebindDialog,
+      onSwitchConfirm: _confirmSwitchDialog,
+    );
   }
 
   /// 服务器要求更换绑定设备时弹窗确认（resultCode=124）。
@@ -263,11 +187,7 @@ class _HomePageState extends State<HomePage> {
     return confirmed ?? false;
   }
 
-  void _cancelLogin() {
-    if (!_busy) return;
-    _activeAuth?.cancel();
-    if (mounted) setState(() => _resultMessage = '正在停止认证…');
-  }
+  void _cancelLogin() => _auth.cancel();
 
   Future<void> _checkOnline() async {
     final profile = _selectedProfile;
@@ -275,30 +195,10 @@ class _HomePageState extends State<HomePage> {
       _showSnack('请选择设备类型（自定义模式需填写 UA）');
       return;
     }
-    setState(() => _checking = true);
-    try {
-      final status = await _auth.checkOnline(profile.userAgent);
-      if (!mounted) return;
-      const map = <OnlineStatus, String>{
-        OnlineStatus.online: '当前设备已在线',
-        OnlineStatus.offline: '当前设备未认证（离线）',
-        OnlineStatus.unknown: '状态未知（可能不在校园网）',
-      };
-      setState(() {
-        _resultMessage = map[status];
-        _resultSuccess = status == OnlineStatus.online;
-        _status = status;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _resultMessage = userFacingMessage(e);
-        _resultSuccess = false;
-        _status = OnlineStatus.unknown;
-      });
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
+    await _auth.checkOnline(
+      settings: _draftSettings(),
+      userAgent: profile.userAgent,
+    );
   }
 
   void _toggleKeepAlive(bool value) {
@@ -314,23 +214,21 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _keepAliveTick() async {
-    if (_busy) return;
+    if (_auth.busy) return;
     final profile = _selectedProfile;
     if (profile.userAgent.isEmpty) return;
-    try {
-      final status = await _auth.checkOnline(profile.userAgent);
-      if (status == OnlineStatus.offline && mounted) {
-        await _doLogin();
-      }
-    } catch (_) {
-      // 下个周期重试
+    await _auth.checkOnline(
+      settings: _draftSettings(),
+      userAgent: profile.userAgent,
+    );
+    if (_auth.onlineStatus == OnlineStatus.offline && mounted) {
+      await _doLogin();
     }
   }
 
   Future<void> _clearLog() async {
-    await SettingsService.clearLog();
+    await _logs.clear();
     if (!mounted) return;
-    setState(() => _log = <LogEntry>[]);
     _showSnack('日志已清除');
   }
 
@@ -354,47 +252,50 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final profile = _selectedProfile;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                    children: [
-                      _buildDeviceCard(),
-                      const SizedBox(height: 16),
-                      _buildAccountCard(),
-                      if (profile.id == 'custom') ...[
+    return ListenableBuilder(
+      listenable: _app,
+      builder: (context, _) => Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _buildHeader(),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                      children: [
+                        _buildDeviceCard(),
                         const SizedBox(height: 16),
-                        _buildCustomUaCard(),
+                        _buildAccountCard(),
+                        if (profile.id == 'custom') ...[
+                          const SizedBox(height: 16),
+                          _buildCustomUaCard(),
+                        ],
+                        const SizedBox(height: 16),
+                        _buildAdvancedCard(),
+                        const SizedBox(height: 20),
+                        _buildActionRow(),
+                        _buildResultBanner(),
+                        const SizedBox(height: 16),
+                        _buildLogCard(),
+                        _buildFooter(),
                       ],
-                      const SizedBox(height: 16),
-                      _buildAdvancedCard(),
-                      const SizedBox(height: 20),
-                      _buildActionRow(),
-                      _buildResultBanner(),
-                      const SizedBox(height: 16),
-                      _buildLogCard(),
-                      _buildFooter(),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildHeader() {
-    final (String label, Color dotColor) = switch (_status) {
+    final (String label, Color dotColor) = switch (_auth.onlineStatus) {
       OnlineStatus.online => ('已认证', const Color(0xFF4ADE80)),
       OnlineStatus.offline => ('未认证', const Color(0xFFFBBF24)),
       OnlineStatus.unknown => ('状态未知', const Color(0xFFE2E8F0)),
@@ -497,15 +398,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openRepo() async {
-    try {
-      final opened = await launchUrl(
-        Uri.parse(kRepoUrl),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!opened) _showSnack('未能打开浏览器，仓库地址：$kRepoUrl');
-    } catch (_) {
-      _showSnack('未能打开浏览器，仓库地址：$kRepoUrl');
-    }
+    final opened = await openExternalUrl(kRepoUrl);
+    if (!opened) _showSnack('未能打开浏览器，仓库地址：$kRepoUrl');
   }
 
   Widget _buildSectionTitle(IconData icon, String title, String subtitle) {
@@ -817,15 +711,15 @@ class _HomePageState extends State<HomePage> {
         Expanded(
           flex: 8,
           child: OutlinedButton.icon(
-            onPressed: _busy || _checking ? null : _checkOnline,
-            icon: _checking
+            onPressed: _auth.busy || _auth.checking ? null : _checkOnline,
+            icon: _auth.checking
                 ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.wifi_tethering_rounded, size: 20),
-            label: Text(_checking ? '检测中…' : '检查状态'),
+            label: Text(_auth.checking ? '检测中…' : '检查状态'),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(56),
             ),
@@ -841,7 +735,7 @@ class _HomePageState extends State<HomePage> {
       borderRadius: BorderRadius.circular(16),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: _checking
+          gradient: _auth.checking
               ? LinearGradient(
                   colors: [
                     scheme.surfaceContainerHighest,
@@ -851,13 +745,14 @@ class _HomePageState extends State<HomePage> {
               : kBrandGradient,
         ),
         child: FilledButton(
-          onPressed: _checking ? null : (_busy ? _cancelLogin : _doLogin),
+          onPressed:
+              _auth.checking ? null : (_auth.busy ? _cancelLogin : _doLogin),
           style: FilledButton.styleFrom(
             backgroundColor: Colors.transparent,
             disabledBackgroundColor: Colors.transparent,
             foregroundColor: kBrandInk,
             disabledForegroundColor:
-                _checking ? scheme.onSurfaceVariant : kBrandInk,
+                _auth.checking ? scheme.onSurfaceVariant : kBrandInk,
             elevation: 0,
             minimumSize: const Size.fromHeight(56),
             shape: const RoundedRectangleBorder(),
@@ -865,7 +760,7 @@ class _HomePageState extends State<HomePage> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (_busy)
+              if (_auth.busy)
                 const SizedBox(
                   width: 18,
                   height: 18,
@@ -877,7 +772,7 @@ class _HomePageState extends State<HomePage> {
               else
                 const Icon(Icons.login_rounded, size: 20),
               const SizedBox(width: 8),
-              Text(_busy ? '停止认证' : '一键认证'),
+              Text(_auth.busy ? '停止认证' : '一键认证'),
             ],
           ),
         ),
@@ -886,9 +781,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildResultBanner() {
-    final message = _resultMessage;
+    final message = _auth.message;
     if (message == null) return const SizedBox.shrink();
-    final ok = _resultSuccess;
+    final ok = _auth.success;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark
         ? (ok ? const Color(0xFF14331F) : const Color(0xFF3A1B1E))
@@ -958,11 +853,11 @@ class _HomePageState extends State<HomePage> {
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
                 const Spacer(),
-                if (_log.isNotEmpty)
+                if (_logs.entries.isNotEmpty)
                   TextButton(onPressed: _clearLog, child: const Text('清空')),
               ],
             ),
-            if (_log.isEmpty)
+            if (_logs.entries.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 child: Center(
@@ -976,7 +871,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               )
             else
-              for (final e in _log.take(8))
+              for (final e in _logs.entries.take(8))
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Row(

@@ -147,4 +147,9 @@ class AuthController extends ChangeNotifier {
     _message = '正在停止认证…';
     notifyListeners();
   }
+
+  /// 页面销毁时终止在途请求，但不改变界面状态。
+  void abort() {
+    _active?.cancel();
+  }
 }
