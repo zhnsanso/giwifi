@@ -26,20 +26,22 @@ void main() {
     await tester.pumpWidget(GiWiFiApp(controller: controller));
     await tester.pumpAndSettle();
 
-    expect(find.text('GiWiFi 一键认证'), findsOneWidget);
+    expect(find.text('GiWiFi'), findsOneWidget);
     expect(find.text('一键认证'), findsOneWidget);
     expect(find.text('检查状态'), findsOneWidget);
-    expect(find.text('记住账号密码'), findsOneWidget);
-    expect(find.text('高级设置'), findsOneWidget);
+    expect(find.text('断线自动重连'), findsOneWidget);
+    expect(find.text('最近记录'), findsOneWidget);
+    expect(find.text('当前设备'), findsOneWidget);
 
     // 五种设备预设全部渲染（安卓平板预设已移除）
     for (final label in ['电脑', '安卓手机', 'iPhone', 'iPad', '自定义']) {
-      expect(find.text(label), findsOneWidget, reason: '缺少设备选项：$label');
+      expect(find.text(label), findsWidgets, reason: '缺少设备选项：$label');
     }
     expect(find.text('安卓平板'), findsNothing);
 
-    // 右上角仓库入口
-    expect(find.byTooltip('打开 GitHub 仓库'), findsOneWidget);
+    // 侧栏三个入口
+    expect(find.text('设置'), findsOneWidget);
+    expect(find.text('记录'), findsWidgets);
   });
 
   testWidgets('在线检测：无网络时给出友好提示', (WidgetTester tester) async {
@@ -65,5 +67,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('状态未知（可能不在校园网）'), findsOneWidget);
+    expect(find.text('状态未知'), findsOneWidget);
   });
 }

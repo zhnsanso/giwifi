@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:giwifi_ua_switcher/views/home_page.dart';
 import 'package:giwifi_ua_switcher/providers/app_controller.dart';
-import 'package:giwifi_ua_switcher/theme.dart';
+import 'package:giwifi_ua_switcher/providers/app_scope.dart';
+import 'package:giwifi_ua_switcher/ui/theme/theme.dart';
+import 'package:giwifi_ua_switcher/views/shell/app_shell.dart';
 
 /// 加载子集化的真实字体（Noto Sans SC + MaterialIcons），
-/// 保证金色截图里中文与图标按真实样式渲染。
+/// 保证截图里中文与图标按真实样式渲染。
 Future<void> _loadUiFonts() async {
   final uiBytes = File('test/fonts/ui_font.ttf').readAsBytesSync();
   final uiLoader = FontLoader('UiTestFont')
@@ -19,67 +20,87 @@ Future<void> _loadUiFonts() async {
   final iconLoader = FontLoader('MaterialIcons')
     ..addFont(Future<ByteData>.value(iconBytes.buffer.asByteData()));
   await iconLoader.load();
+  final monoBytes =
+      File('assets/fonts/JetBrainsMono-Regular.ttf').readAsBytesSync();
+  final monoLoader = FontLoader('JetBrainsMono')
+    ..addFont(Future<ByteData>.value(monoBytes.buffer.asByteData()));
+  await monoLoader.load();
 }
 
-ThemeData _withUiFont(ThemeData base) {
-  return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamily: 'UiTestFont'),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'UiTestFont'),
-  );
-}
+ThemeData _withUiFont(ThemeData base) => base;
 
-Future<void> _pumpApp(WidgetTester tester, Size size, String configDir) async {
+Future<AppController> _pumpApp(
+  WidgetTester tester,
+  Size size,
+  Brightness brightness,
+) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final controller = AppController.production(configDirOverride: configDir);
+
+  final tmp = Directory.systemTemp.createTempSync('giwifi_golden');
+  addTearDown(() {
+    try {
+      tmp.deleteSync(recursive: true);
+    } catch (_) {}
+  });
+
+  final controller = AppController.production(configDirOverride: tmp.path);
   // 仓储读盘是真实 I/O，必须跑在 runAsync 里，否则 fake-async 会死锁。
   await tester.runAsync(controller.load);
   addTearDown(controller.dispose);
+
   await tester.pumpWidget(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: _withUiFont(buildGiWiFiTheme()),
-      home: HomePage(controller: controller),
+    AppScope(
+      controller: controller,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: _withUiFont(
+          buildTheme(brightness: brightness, fontFamily: 'UiTestFont'),
+        ),
+        home: const AppShell(),
+      ),
     ),
   );
   await tester.pumpAndSettle();
+  return controller;
 }
 
 void main() {
-  late Directory tmp;
-
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await _loadUiFonts();
   });
 
-  setUp(() {
-    tmp = Directory.systemTemp.createTempSync('giwifi_golden');
-    addTearDown(() {
-      try {
-        tmp.deleteSync(recursive: true);
-      } catch (_) {}
-    });
-  });
-
-  testWidgets('桌面窗口截图（含在线检测提示）', (WidgetTester tester) async {
-    await _pumpApp(tester, const Size(1100, 1040), tmp.path);
-    await tester.tap(find.text('检查状态'));
-    await tester.pumpAndSettle();
+  testWidgets('状态页桌面浅色', (tester) async {
+    await _pumpApp(tester, const Size(1100, 820), Brightness.light);
     await expectLater(
-      find.byType(HomePage),
-      matchesGoldenFile('goldens/home_desktop.png'),
+      find.byType(AppShell),
+      matchesGoldenFile('goldens/status_desktop_light.png'),
     );
   });
 
-  testWidgets('手机窗口截图（自定义 UA 面板展开）', (WidgetTester tester) async {
-    await _pumpApp(tester, const Size(420, 920), tmp.path);
-    await tester.tap(find.text('自定义'));
-    await tester.pumpAndSettle();
+  testWidgets('状态页桌面深色', (tester) async {
+    await _pumpApp(tester, const Size(1100, 820), Brightness.dark);
     await expectLater(
-      find.byType(HomePage),
-      matchesGoldenFile('goldens/home_mobile.png'),
+      find.byType(AppShell),
+      matchesGoldenFile('goldens/status_desktop_dark.png'),
+    );
+  });
+
+  testWidgets('状态页手机浅色', (tester) async {
+    await _pumpApp(tester, const Size(420, 900), Brightness.light);
+    await expectLater(
+      find.byType(AppShell),
+      matchesGoldenFile('goldens/status_mobile_light.png'),
+    );
+  });
+
+  testWidgets('状态页手机深色', (tester) async {
+    await _pumpApp(tester, const Size(420, 900), Brightness.dark);
+    await expectLater(
+      find.byType(AppShell),
+      matchesGoldenFile('goldens/status_mobile_dark.png'),
     );
   });
 }

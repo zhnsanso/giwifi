@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'views/home_page.dart';
+import 'common/app_info.dart';
 import 'providers/app_controller.dart';
 import 'providers/app_scope.dart';
-import 'theme.dart';
+import 'ui/theme/theme.dart';
+import 'ui/theme/theme_mode.dart';
+import 'views/shell/app_shell.dart';
 
 class GiWiFiApp extends StatelessWidget {
   const GiWiFiApp({super.key, required this.controller});
@@ -14,13 +16,30 @@ class GiWiFiApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       controller: controller,
-      child: MaterialApp(
-        title: 'GiWiFi 一键认证',
-        debugShowCheckedModeBanner: false,
-        theme: buildGiWiFiTheme(),
-        darkTheme: buildGiWiFiTheme(Brightness.dark),
-        themeMode: ThemeMode.system,
-        home: HomePage(controller: controller),
+      child: ListenableBuilder(
+        listenable: controller.settings,
+        builder: (context, _) {
+          final settings = controller.settings.settings;
+          final seed = Color(settings.seedColor);
+          return MaterialApp(
+            title: kAppName,
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(
+              brightness: Brightness.light,
+              seed: seed,
+              colorStyle: settings.colorStyle,
+              pureBlack: settings.pureBlack,
+            ),
+            darkTheme: buildTheme(
+              brightness: Brightness.dark,
+              seed: seed,
+              colorStyle: settings.colorStyle,
+              pureBlack: settings.pureBlack,
+            ),
+            themeMode: themeModeOf(settings.themeMode),
+            home: const AppShell(),
+          );
+        },
       ),
     );
   }

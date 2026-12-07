@@ -62,7 +62,7 @@ def collect_icon_codepoints() -> str:
     names: set[str] = set(EXTRA_ICONS)
     for path in (ROOT / "lib").rglob("*.dart"):
         text = path.read_text(encoding="utf-8")
-        names.update(re.findall(r"Icons\.([A-Za-z0-9_]+)", text))
+        names.update(re.findall(r"(?<![A-Za-z])Icons\.([A-Za-z0-9_]+)", text))
     icons_dart = (
         FLUTTER_ROOT / "packages" / "flutter" / "lib" / "src" / "material"
         / "icons.dart"
@@ -71,7 +71,7 @@ def collect_icon_codepoints() -> str:
         sys.exit(f"找不到 icons.dart：{icons_dart}，请设置 FLUTTER_ROOT")
     codepoints: dict[str, int] = {}
     for m in re.finditer(
-        r"static const IconData (\w+) = IconData\(0x([0-9a-fA-F]+), "
+        r"static const IconData (\w+) = IconData\(\s*0x([0-9a-fA-F]+),\s*"
         r"fontFamily: 'MaterialIcons'",
         icons_dart.read_text(encoding="utf-8"),
     ):
