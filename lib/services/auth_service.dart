@@ -5,43 +5,7 @@ import 'dart:io';
 import '../core/aes.dart';
 import '../core/portal/form.dart';
 import '../core/portal/html.dart';
-
-/// 认证结果
-class LoginResult {
-  const LoginResult({
-    required this.success,
-    required this.message,
-    this.raw,
-    this.needsRebind = false,
-    this.rebindInfo,
-    this.rebindUrl,
-    this.redirectUrl,
-    this.onlineDuration,
-    this.alreadyOnline = false,
-  });
-
-  final bool success;
-  final String message;
-  final Map<String, dynamic>? raw;
-
-  /// 服务器要求确认“更换绑定设备”（resultCode=124）。
-  final bool needsRebind;
-
-  /// 换绑确认弹窗的提示文案（服务器返回）。
-  final String? rebindInfo;
-
-  /// 确认换绑时要 POST 的地址（服务器返回）。
-  final String? rebindUrl;
-
-  /// 服务器要求跳转的地址（resultCode=40）。
-  final String? redirectUrl;
-
-  /// 认证成功后的在线时长（HH:MM:SS），解析失败为 null。
-  final String? onlineDuration;
-
-  /// 请求登录页时当前设备已在线（门户直接返回在线页面而非登录表单）。
-  final bool alreadyOnline;
-}
+import '../core/portal/login_outcome.dart';
 
 /// 用户主动停止了正在进行的认证请求。
 class AuthCancelledException implements Exception {
@@ -126,7 +90,7 @@ class AuthService {
 
   /// [onRebindConfirm]：需要换绑时回调，返回 true 表示用户确认；
   /// [onStatus]：流程进度回调（用于界面实时显示当前阶段）。
-  Future<LoginResult> login({
+  Future<LoginOutcome> login({
     required String username,
     required String password,
     required String userAgent,
@@ -159,21 +123,19 @@ class AuthService {
         accountType: accountType,
       );
 
-      if (result.alreadyOnline) {
+      if (result is AlreadyOnline) {
         // 已在线并不能证明账号密码正确。询问用户是否下线切换；
         // 取消或注销失败时都按“未完成认证”返回，绝不显示认证成功。
         final confirmed =
             await (onSwitchConfirm?.call() ?? Future<bool>.value(false));
         if (!confirmed) {
-          return const LoginResult(
-            success: false,
+          return const LoginFailed(
             message: '当前设备已在线，已取消切换（未验证账号密码）',
           );
         }
         report('正在注销当前在线设备…');
         if (!await logout(userAgent)) {
-          return const LoginResult(
-            success: false,
+          return const LoginFailed(
             message: '注销失败，无法切换设备；请先在网页端手动下线后重试',
           );
         }
@@ -182,31 +144,22 @@ class AuthService {
         continue;
       }
 
-      if (result.success) {
+      if (result is LoginSuccess) {
         // 只有 loginAction 返回 status=1 才算成功，且成功后还要复核
         // 设备是否真实上线，避免“密码错误也显示成功”的假成功。
         // 门户在 status=1 后是异步放行，需轮询 logout 页直到 si 出现。
         report('服务器返回成功，正在等待设备上线…');
         if (await _verifyOnline(userAgent) != _OnlineVerify.online) {
-          return LoginResult(
-            success: false,
+          return LoginFailed(
             message: '服务器提示成功，但设备未检测到在线，请核对账号密码后重试',
             raw: result.raw,
           );
         }
         final duration = await _fetchOnlineDuration(userAgent);
-        final message = duration != null
-            ? '认证成功，当前在线时长 $duration'
-            : '认证成功';
-        return LoginResult(
-          success: true,
-          message: message,
-          raw: result.raw,
-          onlineDuration: duration,
-        );
+        return LoginSuccess(onlineDuration: duration, raw: result.raw);
       }
 
-      if (result.needsRebind) {
+      if (result is RebindRequired) {
         if (rebindDone) {
           // 已换绑一次但服务器仍要求确认，可能是绑定尚未生效，
           // 不再重复消耗“更换设备次数”，等待后直接重试登录。
@@ -214,15 +167,15 @@ class AuthService {
           await _sleep(const Duration(seconds: 8));
           continue;
         }
-        final info = result.rebindInfo ?? '是否将上网设备重新绑定至当前设备？';
+        final info = result.info;
         report('服务器要求确认更换绑定设备');
         final confirmed =
             await (onRebindConfirm?.call(info) ?? Future<bool>.value(false));
         if (!confirmed) {
-          return const LoginResult(success: false, message: '已取消换绑，认证未完成');
+          return const LoginFailed(message: '已取消换绑，认证未完成');
         }
         report('正在提交换绑确认…');
-        await _confirmRebind(result.rebindUrl ?? '', userAgent);
+        await _confirmRebind(result.url ?? '', userAgent);
         rebindDone = true;
         report(
           '换绑已提交，等待 ${rebindCooldown.inSeconds} 秒冷却后自动再次认证…',
@@ -231,10 +184,10 @@ class AuthService {
         continue;
       }
 
-      if (result.redirectUrl != null && result.redirectUrl!.isNotEmpty) {
+      if (result is RedirectRequired && result.url.isNotEmpty) {
         report('服务器要求跳转页面，正在处理…');
         try {
-          await _getText(_abs(result.redirectUrl!), userAgent);
+          await _getText(_abs(result.url), userAgent);
         } catch (_) {
           // 跳转失败不影响重试
         }
@@ -250,11 +203,11 @@ class AuthService {
       return result;
     }
 
-    return const LoginResult(success: false, message: '多次尝试仍未成功，请稍后重试');
+    return const LoginFailed(message: '多次尝试仍未成功，请稍后重试');
   }
 
   /// 单次“拉登录页 -> 加密 -> 提交”并解析服务器返回。
-  Future<LoginResult> _submitLogin({
+  Future<LoginOutcome> _submitLogin({
     required String username,
     required String password,
     required String userAgent,
@@ -268,14 +221,9 @@ class AuthService {
       if (await _hasActiveSession(userAgent)) {
         // 已在线不代表账号密码验证通过：绝不能当作“认证成功”返回，
         // 是否切换设备由上层决定。
-        return const LoginResult(
-          success: false,
-          message: '当前设备已在线',
-          alreadyOnline: true,
-        );
+        return const AlreadyOnline();
       }
-      return const LoginResult(
-        success: false,
+      return const LoginFailed(
         message: '响应不是登录页（可能已在线，或未连接校园网）',
       );
     }
@@ -284,25 +232,19 @@ class AuthService {
     // 实测在线时门户对任意密码都直接返回 status=1（旧会话），
     // 只有 logout 页是否下发 si 才是可靠的在线信号。
     if (await _hasActiveSession(userAgent)) {
-      return const LoginResult(
-        success: false,
-        message: '当前设备已在线',
-        alreadyOnline: true,
-      );
+      return const AlreadyOnline();
     }
 
     final hidden = parseHiddenInputs(html);
     final iv = hidden['iv'] ?? '';
     final sign = hidden['sign'] ?? '';
     if (iv.isEmpty) {
-      return const LoginResult(
-        success: false,
+      return const LoginFailed(
         message: '登录页缺少 iv 参数，门户页面结构可能已变化',
       );
     }
     if (sign.isEmpty) {
-      return const LoginResult(
-        success: false,
+      return const LoginFailed(
         message: '登录页缺少 sign 参数，门户页面结构可能已变化',
       );
     }
@@ -340,19 +282,19 @@ class AuthService {
     return _parseLoginResponse(body);
   }
 
-  LoginResult _parseLoginResponse(String body) {
+  LoginOutcome _parseLoginResponse(String body) {
     Map<String, dynamic> json;
     try {
       json = jsonDecode(body) as Map<String, dynamic>;
     } catch (_) {
       final preview = body.length > 120 ? body.substring(0, 120) : body;
-      return LoginResult(success: false, message: '服务器响应解析失败：$preview');
+      return LoginFailed(message: '服务器响应解析失败：$preview');
     }
 
     final status = json['status'];
     final info = json['info']?.toString() ?? '未知响应';
     if (status == 1) {
-      return LoginResult(success: true, message: info, raw: json);
+      return LoginSuccess(raw: json);
     }
     if (status == 0) {
       final data = json['data'];
@@ -361,41 +303,32 @@ class AuthService {
         final resultData = data['resultData']?.toString();
         switch (code) {
           case '124':
-            return LoginResult(
-              success: false,
-              message: info,
-              raw: json,
-              needsRebind: true,
-              rebindInfo: info,
-              rebindUrl: resultData,
-            );
+            return RebindRequired(info: info, url: resultData, raw: json);
           case '40':
-            return LoginResult(
-              success: false,
+            return RedirectRequired(
+              url: resultData ?? '',
               message: info,
               raw: json,
-              redirectUrl: resultData,
             );
           case '114':
-            return LoginResult(
-              success: false,
+            return LoginFailed(
               message: '账号需要先设置密码，请到网页端操作：$info',
+              resultCode: code,
               raw: json,
             );
           case '152':
-            return LoginResult(
-              success: false,
+            return LoginFailed(
               message: '账号需要修改密码，请到网页端操作：$info',
+              resultCode: code,
               raw: json,
             );
           default:
-            return LoginResult(success: false, message: info, raw: json);
+            return LoginFailed(message: info, resultCode: code, raw: json);
         }
       }
-      return LoginResult(success: false, message: info, raw: json);
+      return LoginFailed(message: info, raw: json);
     }
-    return LoginResult(
-      success: false,
+    return LoginFailed(
       message: '未知响应：${json.toString()}',
       raw: json,
     );
