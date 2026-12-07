@@ -6,15 +6,16 @@
 
 ## 平台
 
-一套 Flutter/Dart 代码，覆盖 Android、Windows、macOS；Linux 构建在计划中。不支持 iOS。
+一套 Flutter/Dart 代码，覆盖 Android、Windows、Linux、macOS。不支持 iOS。
 
 | 平台 | 形态 |
 | --- | --- |
 | Android | 手机 / 平板 |
 | Windows | 桌面 |
+| Linux | 桌面 |
 | macOS | 桌面（universal binary） |
 
-macOS 发布包同时支持 Intel 和 Apple Silicon。仓库已配置 GitHub Actions，可在 Actions 页面手动运行 `Apple builds`，或推送 `v*` 标签自动构建并创建 Release，生成 `.dmg` 和 `.zip` 安装包。
+macOS 发布包同时支持 Intel 和 Apple Silicon。仓库已配置 GitHub Actions，可在 Actions 页面手动运行 `Apple builds`，或推送 `v*` 标签自动构建并创建 Release，生成 `.dmg` 和 `.zip` 安装包。`CI` workflow 在 `master` 分支与 Pull Request 上跑分析、测试和四平台构建。
 
 构建产物在对应 workflow artifacts 中下载：
 
@@ -26,8 +27,8 @@ macOS 发布包同时支持 Intel 和 Apple Silicon。仓库已配置 GitHub Act
 
 ```bash
 flutter pub get
-flutter run -d windows     # 或 android、macos
-flutter build windows      # 或 apk、macos
+flutter run -d windows     # 或 android、linux、macos
+flutter build windows      # 或 apk、linux、macos
 ```
 
 ## 湖光校区设置
@@ -48,7 +49,7 @@ http://100.100.9.2/gportal/web/login?wlanacname=GiWiFi_lnsfHG
 
 ## 功能
 
-- 选择电脑、安卓手机、iPhone、iPad、安卓平板等 User-Agent，或填写自定义 UA。
+- 选择电脑、安卓手机、iPhone、iPad 等 User-Agent，或填写自定义 UA。
 - 一键获取门户登录表单并提交认证。
 - 遇到门户要求更换绑定设备时，确认后自动提交换绑并等待冷却，再重试认证。
 - 检测当前在线状态；已在线时可确认先下线再切换设备类型。
