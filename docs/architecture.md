@@ -44,14 +44,13 @@ P3 完成后，`lib/` 有 63 个 Dart 文件、4,467 行；测试 18 个文件�
 | `lib/main.dart` | 3 | 只调 `bootstrap()` |
 | `lib/bootstrap.dart` | 9 | 装配 `AppController`、读一次配置、挂载应用 |
 | `lib/app.dart` | 42 | `AppScope` + `MaterialApp`，按 `Settings` 组装深浅主题 |
-| `lib/providers/app_controller.dart` | 50 | 根状态，转发四个子控制器的通知 |
+| `lib/providers/app_controller.dart` | 50 | 根状态，转发三个子控制器的通知 |
 | `lib/providers/auth_controller.dart` | 163 | 认证动作、`LoginStage`/`LoginOutcome`、在线状态、写记录 |
-| `lib/providers/keep_alive_controller.dart` | 69 | 60 秒轮询、后台自动重连、开关持久化 |
 | `lib/providers/settings_controller.dart` | 19 | 配置快照与保存 |
 | `lib/providers/log_controller.dart` | 27 | 记录列表，先改内存再落盘 |
 | `lib/views/shell/*.dart` | 371 | `AppShell`、220/48 侧栏、移动底部导航、断点与页面容器 |
 | `lib/views/status_page.dart` | 162 | 状态页布局与认证入口 |
-| `lib/views/status/*.dart` | 376 | Hero、最近记录、设备/保活/网络侧卡 |
+| `lib/views/status/*.dart` | 376 | Hero、最近记录、设备/网络侧卡 |
 | `lib/views/settings_page.dart` | 129 | 设置草稿、保存、外观即时落盘 |
 | `lib/views/settings/*.dart` | 461 | 账号、设备、网络、外观、关于五个分组 |
 | `lib/views/logs_page.dart` | 98 | 最近 50 条记录、复制与清空 |
@@ -91,7 +90,7 @@ MiSans 已删除。平台目录只剩 `android/`、`windows/`、`linux/`、`maco
 
 1. **`home_page.dart` 一个 `State` 承担 6 件事**（P3 已解决：拆为三页与 `views/status|settings/` 分组），
    15 个可变字段；`AuthService get _auth` 每次取值
-   新建实例，登录、状态检测、保活各持有一个 `HttpClient` 连接池。
+   新建实例，登录、状态检测各持有一个 `HttpClient` 连接池。
 2. **`LoginResult` 是 8 字段扁平类**（P1 已解决：`LoginOutcome` 五分支 sealed，`switch` 必须穷尽）。
 3. **存储细节泄漏到视图**（P1 只修了存储层；`SettingsService.loadLoginInfo()` 仍返回
    `Map<String, Object>`，页面里仍写 `s[SettingsService.kUsername] as String`，P2 改为构造注入）。
@@ -103,8 +102,6 @@ MiSans 已删除。平台目录只剩 `android/`、`windows/`、`linux/`、`maco
 
 - **进度提示被渲染成失败样式**（P2 已修复）：原 `onStatus` 回调同时设 `_resultSuccess = false`，
   现在 `AuthController` 持有 `(stage, outcome)`，横幅按 `ResultTone.progress` 用中性色。
-- **保活会在无人值守时弹窗**（P2 已修复）：`login(autoSwitch: true)` 跳过 `onSwitchConfirm`，
-  定时器触发的认证不再卡在对话框上。
 - **日志写入放大且可互相覆盖**（P1 已修复）：`SettingsRepository.appendLog` 走 `_serialized`，
   一次读盘、一次原子写。
 
@@ -186,8 +183,7 @@ enum LoginStage {
 ```
 
 `AuthController` 持有 `(stage, outcome)`；视图只把 `stage` 映射为进度文案，把 `outcome` 映射为横幅。
-`onStatus(String)` 回调已删除——它同时承担进度与结果，是缺陷一的根因。保活认证走
-`login(autoSwitch: true)`，跳过 `onSwitchConfirm`，是缺陷二的修法。
+`onStatus(String)` 回调已删除——它同时承担进度与结果，是缺陷一的根因。
 
 枚举放在 `core/portal/login_stage.dart`（与 `online_status.dart` 同层）而不是 `enum/`：它属于
 认证流程的一部分，`core/` 按分层只依赖 `models` 与 `common`，不引用 `enum/`。
@@ -227,14 +223,13 @@ class Settings {
     this.profileId = 'pc',
     this.customUa = '',
     this.remember = true,
-    this.keepAlive = false,
     this.themeMode = AppThemeMode.system,
     this.seedColor = 0xFF007AFF,
     this.colorStyle = AppColorStyle.vivid,
     this.pureBlack = false,
   });
 
-  Settings copyWith({String? username, /* … */ bool? keepAlive});
+  Settings copyWith({String? username, /* … */ bool? pureBlack});
 
   Map<String, Object?> toJson();
   factory Settings.fromJson(Map<String, Object?> json); // 缺字段回落默认值
@@ -318,8 +313,8 @@ String userFacingMessage(Object error);
 | --- | --- | --- |
 | P0 ✅ | 安装 Flutter SDK；在未改动 `lib/` 的前提下跑通全部测试 | 已完成：21 个用例全绿；golden 按 3.50.2 重生成并记录哈希 |
 | P1 ✅ | 视图之下：`utils/*` → `core/*`；`LoginResult` → sealed `LoginOutcome`；`Settings` + `SettingsRepository`（原子写 + 单写队列）；`AuthService` 拆 `PortalClient` 与流程层；`CancelToken`；`common/` 错误漏斗。视图只把 `_friendlyError` 换成 `userFacingMessage`，布局未动。 | 已完成：38 个用例全绿（新增仓储、`CancelToken`、错误漏斗、穷尽 switch）；golden 哈希未变 |
-| P2 ✅ | 已完成：`providers/`（`AppController` + 三个子控制器 + `AppScope`）；`views/home/*` 九个区块组件；`onStatus` → `LoginStage` + `autoSwitch`；`AppLog`；`SettingsService` 删除 | 已完成：49 个用例全绿；golden 哈希未变（`8a0cad8f…` / `574b7480…`） |
-| P3 ✅ | 已完成：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；设置页与状态页按分组拆分；MiSans → 系统字体 + JetBrainsMono | 已完成：73 个用例全绿；4 张 golden 重生成并人工比对；断点、主题、保活、格式化测试 |
+| P2 ✅ | 已完成：`providers/`（`AppController` + 三个子控制器 + `AppScope`）；`views/home/*` 九个区块组件；`onStatus` → `LoginStage`；`AppLog`；`SettingsService` 删除 | 已完成：49 个用例全绿；golden 哈希未变（`8a0cad8f…` / `574b7480…`） |
+| P3 ✅ | 已完成：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；设置页与状态页按分组拆分；MiSans → 系统字体 + JetBrainsMono | 已完成：73 个用例全绿；4 张 golden 重生成并人工比对；断点、主题、格式化测试 |
 | P4 🟡 | 平台与收口：已删 `ios/`、生成 `linux/`；`apple.yml` 合并进 `ci.yml`；CI 含版本校验、格式检查、分析、Windows 测试、三平台 debug 冒烟、四平台发布构建与 tag Release；lint 已收紧。待移动端真机或首轮 CI 回归 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
 
 阶段纪律：
@@ -357,10 +352,9 @@ String userFacingMessage(Object error);
 | `errors_test.dart` | 异常到用户文案的映射 | 无 |
 | `rebind_flow_test.dart` | 124 换绑 → 冷却 → 二次认证 | 依赖 `AuthService` 构造签名 |
 | `mobile_switch_test.dart` | 移动端降级、已在线切换、假成功、延迟上线 | 依赖 `login()` 回调与 `LoginOutcome` 便捷成员 |
-| `auto_switch_test.dart` | `autoSwitch: true` 不回调确认，直接注销重认证 | 依赖 `login(autoSwitch:)` |
-| `app_controller_test.dart` | 四个子控制器、进度/结局分离、`autoSwitch` 透传 | 依赖 `AuthController` 构造注入 |
+| `app_controller_test.dart` | 三个子控制器、进度/结局分离 | 依赖 `AuthController` 构造注入 |
 | `app_log_test.dart` | 环形日志格式与容量 | 无 |
-| `keep_alive_test.dart` | 保活开关落盘、自定义 UA、外观字段往返与脏值回落 | 依赖 `SettingsRepository` |
+| `settings_model_test.dart` | 自定义 UA、外观字段往返与脏值回落 | 依赖 `SettingsRepository` |
 | `breakpoint_test.dart` | 599 / 600 / 601 / 840 / 841 的壳层形态 | 无 |
 | `theme_test.dart` | 四档表面、pureBlack、seed 与色彩风格、超椭圆 | 无 |
 | `formatting_test.dart` | 日志时间与时钟补零 | 无 |
@@ -370,11 +364,11 @@ String userFacingMessage(Object error);
 `rebind_flow_test` 与 `mobile_switch_test` 用真实 `HttpServer` 模拟门户，是本仓库最有价值的资产：
 改动 `AuthService` 必须让它们保持通过，不得为通过测试而放宽断言。
 
-golden 基线（Flutter 3.50.2，2026-12-07，P3 重生成）：
+golden 基线（Flutter 3.50.2，2026-12-07；P3 重生成，移除状态页保活卡后重生成桌面两张）：
 
 ```text
-status_desktop_light.png  200958faebda8c635e1b4de98b7bdd57eaa1908b9e8e16d75aeb074ef83ddb01
-status_desktop_dark.png   ce7492fe802dfb80f6b81046ed01e6508b49b0e368a82f5c3357806763036122
+status_desktop_light.png  4faee87bfd1dbb3355900cb8c5f4c772ba6b058f653f6920ed8aec5582ea0700
+status_desktop_dark.png   ecc0f8e77d10cf697ca32a56d01b6e70cf004f849d5170f0b101296fb4f53fab
 status_mobile_light.png   c8d23584c4e9a50181d9e4c30730aebde084591993494451d6e37b6696797819
 status_mobile_dark.png    7b218d87d6645037bc391f30b0df4c8e20d8217afb09498cd054ab440dd0f13c
 ```
@@ -394,7 +388,6 @@ P3 实际落地的测试：
 
 - 断点：599 / 600 / 601 / 840 / 841 各断言侧栏或底部导航的存在与 `compact` 形态。
 - 主题：四档表面层级、`pureBlack` 只影响深色、seed 切换后的 `primary`、超椭圆与输入框形状。
-- 保活：开关写入 `settings.json` 并可恢复；`autoSwitch` 不弹确认由 `auto_switch_test` 锁定。
 - 格式化：日志时间与时钟固定宽度补零。
 
 ## 依赖政策

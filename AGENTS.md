@@ -92,8 +92,8 @@ flutter analyze
 `// ignore`，也不要擅自引入 `material_ui`。
 
 新增逻辑至少覆盖：`Settings.fromJson` 缺字段/脏数据、仓储原子写与损坏恢复、
-`LoginOutcome` 的穷尽 switch、`CancelToken` 幂等、`LoginStage` 与结局分离、`autoSwitch` 不弹确认、
-保活开关落盘。P3 已补断点、主题、格式化测试（清单见 `docs/architecture.md`）。`core/` 之外按
+`LoginOutcome` 的穷尽 switch、`CancelToken` 幂等、`LoginStage` 与结局分离。P3 已补断点、主题、
+格式化测试（清单见 `docs/architecture.md`）。`core/` 之外按
 250 行/文件控制；当前最长页面文件是 `views/shell/app_sidebar.dart`（212 行）。
 
 ## 提交
