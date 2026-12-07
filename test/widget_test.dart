@@ -44,6 +44,33 @@ void main() {
     expect(find.text('记录'), findsWidgets);
   });
 
+  testWidgets('设置页可进入并渲染全部分组', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final tmp = Directory.systemTemp.createTempSync('giwifi_widget_test3');
+    final controller = AppController.production(configDirOverride: tmp.path);
+    await tester.runAsync(controller.load);
+    addTearDown(() {
+      controller.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+
+    await tester.pumpWidget(GiWiFiApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+
+    for (final label in ['账号', '认证设备', '网络', '外观', '关于']) {
+      expect(find.text(label), findsWidgets, reason: '缺少设置分组：$label');
+    }
+    expect(find.text('保存'), findsOneWidget);
+  });
+
   testWidgets('在线检测：无网络时给出友好提示', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 2200);
     tester.view.devicePixelRatio = 1.0;
