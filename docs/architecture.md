@@ -35,34 +35,43 @@ Linux、macOS 共用一份 `lib/`，**不含 iOS**，也不维护第二套原生
 
 ## 现状
 
-P2 完成后，`lib/` 有 37 个 Dart 文件、2,753 行；测试 14 个文件、49 个用例全绿。
-最大单文件是 `core/portal/portal_client.dart`（402 行）；页面已按区块拆到 `views/home/`，
-`core/` 之外没有文件超过 300 行。
+P3 完成后，`lib/` 有 63 个 Dart 文件、4,467 行；测试 18 个文件、73 个用例全绿。
+最大单文件仍是 `core/portal/portal_client.dart`（402 行）；`core/` 之外最大的是
+`views/shell/app_sidebar.dart`（212 行），页面文件均在 250 行以内。
 
 | 文件 | 行数 | 现在承担 |
 | --- | ---: | --- |
 | `lib/main.dart` | 3 | 只调 `bootstrap()` |
 | `lib/bootstrap.dart` | 9 | 装配 `AppController`、读一次配置、挂载应用 |
-| `lib/app.dart` | 23 | `AppScope` + `MaterialApp`（P3 换成 `AppShell`） |
-| `lib/providers/app_controller.dart` | 43 | 根状态，转发三个子控制器的通知 |
+| `lib/app.dart` | 42 | `AppScope` + `MaterialApp`，按 `Settings` 组装深浅主题 |
+| `lib/providers/app_controller.dart` | 50 | 根状态，转发四个子控制器的通知 |
 | `lib/providers/auth_controller.dart` | 163 | 认证动作、`LoginStage`/`LoginOutcome`、在线状态、写记录 |
+| `lib/providers/keep_alive_controller.dart` | 69 | 60 秒轮询、后台自动重连、开关持久化 |
 | `lib/providers/settings_controller.dart` | 19 | 配置快照与保存 |
 | `lib/providers/log_controller.dart` | 27 | 记录列表，先改内存再落盘 |
-| `lib/views/home_page.dart` | 294 | 表单草稿、保活定时器、换绑/切换对话框 |
-| `lib/views/home/*.dart` | 817 | 页头、设备、账号、自定义 UA、高级设置、操作行、横幅、记录、页脚 |
+| `lib/views/shell/*.dart` | 371 | `AppShell`、220/48 侧栏、移动底部导航、断点与页面容器 |
+| `lib/views/status_page.dart` | 162 | 状态页布局与认证入口 |
+| `lib/views/status/*.dart` | 376 | Hero、最近记录、设备/保活/网络侧卡 |
+| `lib/views/settings_page.dart` | 129 | 设置草稿、保存、外观即时落盘 |
+| `lib/views/settings/*.dart` | 461 | 账号、设备、网络、外观、关于五个分组 |
+| `lib/views/logs_page.dart` | 98 | 最近 50 条记录、复制与清空 |
+| `lib/ui/theme/*.dart` | 368 | seed / 表面 / 字号 / 圆角令牌与 `buildTheme` |
+| `lib/ui/components/*.dart` | 680 | 卡片、输入框、开关行、横幅、日志行等 |
+| `lib/ui/surface.dart` | 32 | 四档表面与 `chromeSurface` 扩展 |
+| `lib/ui/icons.dart` | 29 | 图标统一入口 |
 | `lib/core/auth_service.dart` | 170 | 认证流程：重试、换绑、冷却、已在线切换 |
 | `lib/core/portal/portal_client.dart` | 402 | 会话 Cookie、重定向、取消、错误归一化、门户动作与响应解析 |
 | `lib/core/portal/login_outcome.dart` | 67 | sealed 五分支结局 |
 | `lib/core/portal/login_stage.dart` | 10 | 进度七阶段（`idle`…`done`） |
-| `lib/core/settings_repository.dart` | 108 | 原子写、单写队列、损坏回落 |
+| `lib/core/settings_repository.dart` | 112 | 原子写、单写队列、损坏回落 |
 | `lib/core/platform/config_dir.dart` | 14 | 配置目录，唯一引用 `path_provider` 的地方 |
 | `lib/core/platform/open_url.dart` | 12 | 打开外部链接，唯一引用 `url_launcher` 的地方 |
-| `lib/common/app_log.dart` | 21 | 环形日志（200 条），测试可替换 sink |
-| `lib/common/errors.dart` | 38 | 门户异常族与 `userFacingMessage` |
-| `lib/models/*.dart` | 143 | `Settings`、`LogEntry`、`DeviceProfile` |
-| `lib/theme.dart` | 74 | 旧的品牌金主题（P3 删除） |
+| `lib/common/*.dart` | 96 | 环形日志、异常映射、格式化、取消令牌 |
+| `lib/models/*.dart` | 218 | `Settings`、`LogEntry`、`DeviceProfile` |
+| `lib/enum/*.dart` | 7 | 主题模式与色彩风格 |
 
-`assets/fonts/` 里有 23 MB 的 MiSans（P3 换为系统字体 + 274 KB 的 JetBrainsMono）。
+`assets/fonts/` 只剩 274 KB 的 `JetBrainsMono-Regular.ttf` 与 OFL 许可；界面字体走系统默认，
+MiSans 已删除。
 
 ### P0 基线（2026-12-07）
 
@@ -80,12 +89,14 @@ P2 完成后，`lib/` 有 37 个 Dart 文件、2,753 行；测试 14 个文件�
 
 ### 结构性缺陷
 
-1. **`home_page.dart` 一个 `State` 承担 6 件事**，15 个可变字段；`AuthService get _auth` 每次取值
+1. **`home_page.dart` 一个 `State` 承担 6 件事**（P3 已解决：拆为三页与 `views/status|settings/` 分组），
+   15 个可变字段；`AuthService get _auth` 每次取值
    新建实例，登录、状态检测、保活各持有一个 `HttpClient` 连接池。
 2. **`LoginResult` 是 8 字段扁平类**（P1 已解决：`LoginOutcome` 五分支 sealed，`switch` 必须穷尽）。
 3. **存储细节泄漏到视图**（P1 只修了存储层；`SettingsService.loadLoginInfo()` 仍返回
    `Map<String, Object>`，页面里仍写 `s[SettingsService.kUsername] as String`，P2 改为构造注入）。
-4. **视觉系统与业务耦合**：品牌渐变、金色页头、18 圆角卡片散落在 `home_page.dart`，没有令牌层，
+4. **视觉系统与业务耦合**（P3 已解决：令牌集中在 `ui/theme/*`，页面不再写颜色与字号）：
+   品牌渐变、金色页头、18 圆角卡片散落在 `home_page.dart`，没有令牌层，
    改一处颜色要动多个 `build` 方法。
 
 ### 已确认的缺陷（不是风格问题）
@@ -117,8 +128,8 @@ views ──▶ providers ──▶ core ──▶ common
 | `models/` | 不可变数据 + `fromJson`/`toJson`/`copyWith` | 仅 `common` |
 | `enum/` | 跨层枚举 | 无 |
 
-`core/`、`common/`、`models/` 已在 P1 建立；`providers/`、`views/` 在 P2 建立；
-`ui/`、`enum/` 属于 P3，按需建立，不预建空目录。
+`core/`、`common/`、`models/` 在 P1 建立，`providers/`、`views/` 在 P2 建立，`ui/`、`enum/`
+在 P3 建立。目录已定型，后续按现有边界添文件，不再预建空目录。
 
 `Settings` 不引用 `ui/`：主题模式与色彩风格用 `enum/` 的 `AppThemeMode`、`AppColorStyle` 表达，
 `ui/theme` 负责映射到 Flutter 的 `ThemeMode` 与 `DynamicSchemeVariant`。
@@ -308,14 +319,15 @@ String userFacingMessage(Object error);
 | P0 ✅ | 安装 Flutter SDK；在未改动 `lib/` 的前提下跑通全部测试 | 已完成：21 个用例全绿；golden 按 3.50.2 重生成并记录哈希 |
 | P1 ✅ | 视图之下：`utils/*` → `core/*`；`LoginResult` → sealed `LoginOutcome`；`Settings` + `SettingsRepository`（原子写 + 单写队列）；`AuthService` 拆 `PortalClient` 与流程层；`CancelToken`；`common/` 错误漏斗。视图只把 `_friendlyError` 换成 `userFacingMessage`，布局未动。 | 已完成：38 个用例全绿（新增仓储、`CancelToken`、错误漏斗、穷尽 switch）；golden 哈希未变 |
 | P2 ✅ | 已完成：`providers/`（`AppController` + 三个子控制器 + `AppScope`）；`views/home/*` 九个区块组件；`onStatus` → `LoginStage` + `autoSwitch`；`AppLog`；`SettingsService` 删除 | 已完成：49 个用例全绿；golden 哈希未变（`8a0cad8f…` / `574b7480…`） |
-| P3 | 视觉：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；MiSans → 系统字体 + JetBrainsMono | 4 张 golden 重生成并人工比对；断点、主题、组件测试；`widget_test` 文案更新 |
+| P3 ✅ | 已完成：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；设置页与状态页按分组拆分；MiSans → 系统字体 + JetBrainsMono | 已完成：73 个用例全绿；4 张 golden 重生成并人工比对；断点、主题、保活、格式化测试 |
 | P4 | 平台与收口：删 `ios/`；生成 `linux/`；`apple.yml` 收窄为 macOS；`ci.yml` 矩阵；lint 规则；`analyze` 收口 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
 
 阶段纪律：
 
 - P1、P2 只动视图之下的代码与视图的**文件切分**，布局零改动，这是 golden 能作为回归闸门的前提。
 - P3 是唯一允许重生成 golden 的阶段；重生成时在提交信息里写明差异。
-- 一个阶段一个提交，不夹带下一阶段的改动。P4 内部按「平台目录 / CI / 分析收口」分 3 个提交。
+- 一个阶段按逻辑分 2–3 个提交，每个提交都能独立通过 `flutter analyze` 与相关测试；不夹带下一阶段的改动。
+  P4 内部按「平台目录 / CI / 分析收口」分 3 个提交。
 - `SettingsService` 已在 P2 删除；`core/` 只依赖 `models` 与 `common`。
 
 ### 文件映射
@@ -328,7 +340,7 @@ String userFacingMessage(Object error);
 | `services/auth_service.dart` | `core/portal/portal_client.dart` + `core/auth_service.dart` | 不变 | 不变 |
 | `services/settings_service.dart` | `core/settings_repository.dart` + 静态门面 | 静态门面删除 | 不变 |
 | `models/device_profile.dart` | 同路径，+ `icon`、`byIdOrNull` | 不变 | 不变 |
-| `pages/home_page.dart` | 仅错误文案改走 `userFacingMessage` | `views/home_page.dart` + `views/home/*.dart` | 拆为 `views/status_page.dart`、`views/settings_page.dart`、`views/logs_page.dart` |
+| `pages/home_page.dart` | 仅错误文案改走 `userFacingMessage` | `views/home_page.dart` + `views/home/*.dart` | 拆为 `views/status_page.dart`、`views/settings_page.dart`、`views/logs_page.dart` 及 `views/status/`、`views/settings/` 分组 |
 | `theme.dart` | 不变 | 不变 | `ui/theme/*.dart`，原文件删除 |
 | `main.dart` | 不变 | `bootstrap.dart` + `app.dart` | `views/shell/app_shell.dart`（`app.dart` 保留入口） |
 
@@ -346,23 +358,29 @@ String userFacingMessage(Object error);
 | `rebind_flow_test.dart` | 124 换绑 → 冷却 → 二次认证 | 依赖 `AuthService` 构造签名 |
 | `mobile_switch_test.dart` | 移动端降级、已在线切换、假成功、延迟上线 | 依赖 `login()` 回调与 `LoginOutcome` 便捷成员 |
 | `auto_switch_test.dart` | `autoSwitch: true` 不回调确认，直接注销重认证 | 依赖 `login(autoSwitch:)` |
-| `app_controller_test.dart` | 三个子控制器、进度/结局分离、`autoSwitch` 透传 | 依赖 `AuthController` 构造注入 |
+| `app_controller_test.dart` | 四个子控制器、进度/结局分离、`autoSwitch` 透传 | 依赖 `AuthController` 构造注入 |
 | `app_log_test.dart` | 环形日志格式与容量 | 无 |
-| `widget_test.dart` | 主界面文案与设备预设 | P2 保持；P3 随新界面更新文案断言 |
-| `screenshot_test.dart` | 两张 golden | P1、P2 必须逐字节不变；P3 重生成 4 张 |
+| `keep_alive_test.dart` | 保活开关落盘、自定义 UA、外观字段往返与脏值回落 | 依赖 `SettingsRepository` |
+| `breakpoint_test.dart` | 599 / 600 / 601 / 840 / 841 的壳层形态 | 无 |
+| `theme_test.dart` | 四档表面、pureBlack、seed 与色彩风格、超椭圆 | 无 |
+| `formatting_test.dart` | 日志时间与时钟补零 | 无 |
+| `widget_test.dart` | 状态页、侧栏入口、在线检测提示 | P3 已随新界面更新 |
+| `screenshot_test.dart` | 四张状态页 golden | P1、P2 逐字节不变；P3 重生成 |
 
 `rebind_flow_test` 与 `mobile_switch_test` 用真实 `HttpServer` 模拟门户，是本仓库最有价值的资产：
 改动 `AuthService` 必须让它们保持通过，不得为通过测试而放宽断言。
 
-golden 基线（Flutter 3.50.2，2026-12-07）：
+golden 基线（Flutter 3.50.2，2026-12-07，P3 重生成）：
 
 ```text
-home_desktop.png  8a0cad8f80efd54c1d272c0539de3ca4e9e8841e2fd50b9caabdd79d77cdd0ac
-home_mobile.png   574b74806ee75f2e2d9c907cee0814fd1bdddb9ca32679f657610962ea6c05fa
+status_desktop_light.png  200958faebda8c635e1b4de98b7bdd57eaa1908b9e8e16d75aeb074ef83ddb01
+status_desktop_dark.png   ce7492fe802dfb80f6b81046ed01e6508b49b0e368a82f5c3357806763036122
+status_mobile_light.png   c8d23584c4e9a50181d9e4c30730aebde084591993494451d6e37b6696797819
+status_mobile_dark.png    7b218d87d6645037bc391f30b0df4c8e20d8217afb09498cd054ab440dd0f13c
 ```
 
-P3 目标为 4 张：`status_desktop_light.png`、`status_desktop_dark.png`、
-`status_mobile_light.png`、`status_mobile_dark.png`。
+P0–P2 的旧图 `home_desktop.png`（`8a0cad8f…`）与 `home_mobile.png`（`574b7480…`）已删除；
+前两阶段的逐字节回归由这两张旧图承担，P3 起改由上述四张承担。
 
 重生成命令：
 
@@ -370,14 +388,14 @@ P3 目标为 4 张：`status_desktop_light.png`、`status_desktop_dark.png`、
 flutter test --update-goldens test/screenshot_test.dart
 ```
 
-P1、P2 期间禁止执行；P3 重生成时必须在提交信息里说明差异。
+P1、P2 期间禁止执行；P3 已完成重生成，之后除非视觉规范变更，不再更新。
 
-P3 新增测试：
+P3 实际落地的测试：
 
-- 断点：599 / 600 / 601 / 840 / 841 各断言侧栏或底部导航的存在。
-- 主题：`Settings.fromJson` 缺字段与脏数据、`pureBlack` 只影响深色、切换 seed 后 `primary` 与
-  表面角色符合 `ui.md` 的层级表。
-- 组件：`StatusChip` 三态颜色、`PrimaryAction` 的进度态、`LogRow` 的空/满布局。
+- 断点：599 / 600 / 601 / 840 / 841 各断言侧栏或底部导航的存在与 `compact` 形态。
+- 主题：四档表面层级、`pureBlack` 只影响深色、seed 切换后的 `primary`、超椭圆与输入框形状。
+- 保活：开关写入 `settings.json` 并可恢复；`autoSwitch` 不弹确认由 `auto_switch_test` 锁定。
+- 格式化：日志时间与时钟固定宽度补零。
 
 ## 依赖政策
 
@@ -409,7 +427,8 @@ P3 新增测试：
 - **`material_ui` 迁移**：Flutter 3.50 将 `package:flutter/material.dart` 标记弃用。`material_ui`
   1.12.0 是官方包，但要求 Dart `^3.13` / Flutter `>=3.47`，并带入 `intl`、`collection`、
   `vector_math`、`cupertino_ui`。迁移是纯机械替换，但会与新界面重写叠加成一个大 diff。
-  当前保持 `material.dart`，接受 5 条 info；若 P4 时弃用升为 warning，或 `material.dart` 被移除，再迁移。
+  当前保持 `material.dart`，接受 38 条 info（每个 import 一条）；若 P4 时弃用升为 warning，
+  或 `material.dart` 被移除，再迁移。
 - **SDK 版本固定**：本机是 mise 管理的 Flutter 3.50.2；是否在仓库内 pin（`mise.toml` / `.fvmrc`）
   随 P4 的 `ci.yml` 一起决定。`pubspec.yaml` 的 `sdk: ^3.5.0` 暂不改。
 - **移动端回归责任**：本机为 Windows，Android 行为只能靠 CI 或真机验证。

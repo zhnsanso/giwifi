@@ -284,17 +284,17 @@ abstract final class CardCorner {
 | `ui/theme/color.dart` | seed、`AppColorStyle` → `DynamicSchemeVariant`、`pureBlack`、状态色扩展 |
 | `ui/theme/typography.dart` | `AppTextStyle`、等宽字体、tabular figures |
 | `ui/theme/shape.dart` | `AppCorner`、`AppShape`、`AppInputBorder` |
-| `ui/theme/theme.dart` | `buildTheme(Brightness, Settings)` |
+| `ui/theme/theme.dart` | `buildTheme({brightness, seed, colorStyle, pureBlack, fontFamily})` |
 | `ui/surface.dart` | `SurfaceLevel`、`SurfaceScope`、`chromeSurface` |
 | `ui/components/` | 上表组件 |
 | `views/shell/` | `AppShell`、桌面侧栏、移动导航、断点 |
 | `views/status_page.dart` + `views/status/` | 状态页与 Hero 卡片 |
 | `views/settings_page.dart` + `views/settings/` | 设置页与分组 |
-| `views/logs_page.dart` + `views/logs/` | 记录页 |
+| `views/logs_page.dart` | 记录页 |
 
 ## 验收
 
-- 4 张 golden：状态页 × 桌面/移动 × 浅色/深色。设置页与记录页用 widget 测试覆盖，不做 golden。
+- 4 张 golden：状态页 × 桌面/移动 × 浅色/深色。设置页与记录页由冒烟测试覆盖渲染，不做 golden。
 - 断点测试：599 / 600 / 601 / 840 / 841 各断言侧栏或底部导航的存在。
 - 主题测试：`Settings.fromJson` 缺字段、脏数据、pureBlack 只影响深色、seed 切换后
   `primary` 与表面角色符合预期。
