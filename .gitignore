@@ -17,6 +17,7 @@ android/key.properties
 # misc
 *.log
 .DS_Store
+/test/failures/
 # Generated (Windows/Linux/macOS desktop)
 **/ephemeral/
 **/generated_plugins.cmake

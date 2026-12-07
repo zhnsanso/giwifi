@@ -1,6 +1,11 @@
 analyzer:
   exclude:
     - tool/**
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+    - macos/**
 linter:
   rules:
     - prefer_const_constructors
