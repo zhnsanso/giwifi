@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ class _FakeAuthService extends AuthService {
   final LoginOutcome outcome;
   final Object? error;
   final OnlineStatus status;
+  bool? sawAutoSwitch;
 
   @override
   Future<LoginOutcome> login({
@@ -29,15 +31,40 @@ class _FakeAuthService extends AuthService {
     String accountType = '2',
     Future<bool> Function(String rebindInfo)? onRebindConfirm,
     Future<bool> Function()? onSwitchConfirm,
-    void Function(String status)? onStatus,
+    bool autoSwitch = false,
+    void Function(LoginStage stage)? onStage,
   }) async {
-    onStatus?.call('正在提交认证…');
+    sawAutoSwitch = autoSwitch;
+    onStage?.call(LoginStage.submitting);
     if (error != null) throw error!;
     return outcome;
   }
 
   @override
   Future<OnlineStatus> checkOnline(String userAgent) async => status;
+}
+
+/// 卡在认证中，用于观察 busy 期间的阶段与文案。
+class _SlowAuthService extends AuthService {
+  _SlowAuthService(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<LoginOutcome> login({
+    required String username,
+    required String password,
+    required String userAgent,
+    String accountType = '2',
+    Future<bool> Function(String rebindInfo)? onRebindConfirm,
+    Future<bool> Function()? onSwitchConfirm,
+    bool autoSwitch = false,
+    void Function(LoginStage stage)? onStage,
+  }) async {
+    onStage?.call(LoginStage.submitting);
+    await gate.future;
+    return const LoginSuccess();
+  }
 }
 
 void main() {
@@ -164,5 +191,46 @@ void main() {
     expect(auth.onlineStatus, OnlineStatus.offline);
     expect(auth.success, isFalse);
     expect(auth.message, '当前设备未认证（离线）');
+  });
+
+  test('进度与结局分离：进行中只有阶段，结束后才有结果文案', () async {
+    final gate = Completer<void>();
+    final auth = AuthController(
+      logs: logs,
+      createService: (_, __) => _SlowAuthService(gate),
+    );
+
+    final running = auth.login(
+      settings: const Settings(username: 'u', password: 'p'),
+      userAgent: 'UA',
+      deviceLabel: '电脑',
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(auth.busy, isTrue);
+    expect(auth.stage, LoginStage.submitting);
+    expect(auth.progressMessage, '正在提交认证…');
+    expect(auth.message, isNull);
+
+    gate.complete();
+    await running;
+
+    expect(auth.busy, isFalse);
+    expect(auth.stage, LoginStage.done);
+    expect(auth.message, contains('认证成功'));
+  });
+
+  test('保活认证把 autoSwitch 透传给 AuthService', () async {
+    final fake = _FakeAuthService();
+    final auth = AuthController(logs: logs, createService: (_, __) => fake);
+
+    await auth.login(
+      settings: const Settings(username: 'u', password: 'p'),
+      userAgent: 'UA',
+      deviceLabel: '电脑',
+      autoSwitch: true,
+    );
+
+    expect(fake.sawAutoSwitch, isTrue);
   });
 }

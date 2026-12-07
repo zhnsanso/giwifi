@@ -105,7 +105,7 @@ class _HomePageState extends State<HomePage> {
 
   // ================= 动作 =================
 
-  Future<void> _doLogin() async {
+  Future<void> _doLogin({bool interactive = true}) async {
     final settings = _draftSettings();
     if (settings.username.isEmpty || settings.password.isEmpty) {
       _showSnack('请先填写账号和密码');
@@ -122,8 +122,9 @@ class _HomePageState extends State<HomePage> {
       settings: _draftSettings(),
       userAgent: profile.userAgent,
       deviceLabel: profile.label,
-      onRebindConfirm: _confirmRebindDialog,
-      onSwitchConfirm: _confirmSwitchDialog,
+      autoSwitch: !interactive,
+      onRebindConfirm: interactive ? _confirmRebindDialog : null,
+      onSwitchConfirm: interactive ? _confirmSwitchDialog : null,
     );
   }
 
@@ -229,7 +230,7 @@ class _HomePageState extends State<HomePage> {
       userAgent: profile.userAgent,
     );
     if (_auth.onlineStatus == OnlineStatus.offline && mounted) {
-      await _doLogin();
+      await _doLogin(interactive: false);
     }
   }
 
@@ -299,8 +300,14 @@ class _HomePageState extends State<HomePage> {
                           onCheck: _checkOnline,
                         ),
                         ResultBanner(
-                          message: _auth.message,
-                          success: _auth.success,
+                          message: _auth.busy
+                              ? _auth.progressMessage
+                              : _auth.message,
+                          tone: _auth.busy
+                              ? ResultTone.progress
+                              : (_auth.success
+                                  ? ResultTone.success
+                                  : ResultTone.failure),
                         ),
                         const SizedBox(height: 16),
                         LogSection(entries: _logs.entries, onClear: _clearLog),

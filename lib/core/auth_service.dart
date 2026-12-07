@@ -2,11 +2,13 @@ import 'dart:async';
 
 import '../common/cancel_token.dart';
 import 'portal/login_outcome.dart';
+import 'portal/login_stage.dart';
 import 'portal/online_status.dart';
 import 'portal/portal_client.dart';
 
 export '../common/errors.dart' show AuthCancelledException;
 export 'portal/login_outcome.dart';
+export 'portal/login_stage.dart';
 export 'portal/online_status.dart';
 
 /// GiWiFi gportal 认证流程（零第三方依赖）。
@@ -83,7 +85,8 @@ class AuthService {
   // ================= 一键认证（含换绑 + 冷却 + 二次认证） =================
 
   /// [onRebindConfirm]：需要换绑时回调，返回 true 表示用户确认；
-  /// [onStatus]：流程进度回调（用于界面实时显示当前阶段）。
+  /// [autoSwitch]：无人值守的自动重连，跳过“已在线”确认直接下线切换；
+  /// [onStage]：流程进度回调，只报告阶段，结局仍由返回值表达。
   Future<LoginOutcome> login({
     required String username,
     required String password,
@@ -91,14 +94,15 @@ class AuthService {
     String accountType = '2',
     Future<bool> Function(String rebindInfo)? onRebindConfirm,
     Future<bool> Function()? onSwitchConfirm,
-    void Function(String status)? onStatus,
+    bool autoSwitch = false,
+    void Function(LoginStage stage)? onStage,
   }) async {
     _resetSession();
     final portal = _session();
 
-    void report(String status) {
+    void report(LoginStage stage) {
       try {
-        onStatus?.call(status);
+        onStage?.call(stage);
       } catch (_) {
         // 界面回调异常不影响认证主流程
       }
@@ -107,7 +111,7 @@ class AuthService {
     var rebindDone = false;
     for (var round = 1; round <= 6; round++) {
       _cancelToken.throwIfCancelled();
-      report(round == 1 ? '正在提交认证…' : '正在重新提交认证（第 $round 次）…');
+      report(LoginStage.submitting);
 
       final result = await portal.submitCredentials(
         username: username,
@@ -119,20 +123,20 @@ class AuthService {
       if (result is AlreadyOnline) {
         // 已在线并不能证明账号密码正确。询问用户是否下线切换；
         // 取消或注销失败时都按“未完成认证”返回，绝不显示认证成功。
-        final confirmed =
+        final confirmed = autoSwitch ||
             await (onSwitchConfirm?.call() ?? Future<bool>.value(false));
         if (!confirmed) {
           return const LoginFailed(
             message: '当前设备已在线，已取消切换（未验证账号密码）',
           );
         }
-        report('正在注销当前在线设备…');
+        report(LoginStage.preparing);
         if (!await portal.logout(userAgent)) {
           return const LoginFailed(
             message: '注销失败，无法切换设备；请先在网页端手动下线后重试',
           );
         }
-        report('已下线，等待 ${portalCooldown.inSeconds} 秒后重新认证…');
+        report(LoginStage.coolingDown);
         await _sleep(portalCooldown);
         continue;
       }
@@ -141,7 +145,7 @@ class AuthService {
         // 只有 loginAction 返回 status=1 才算成功，且成功后还要复核
         // 设备是否真实上线，避免“密码错误也显示成功”的假成功。
         // 门户在 status=1 后是异步放行，需轮询 logout 页直到 si 出现。
-        report('服务器返回成功，正在等待设备上线…');
+        report(LoginStage.verifying);
         if (await portal.verifyOnline(userAgent) != OnlineStatus.online) {
           return LoginFailed(
             message: '服务器提示成功，但设备未检测到在线，请核对账号密码后重试',
@@ -156,29 +160,27 @@ class AuthService {
         if (rebindDone) {
           // 已换绑一次但服务器仍要求确认，可能是绑定尚未生效，
           // 不再重复消耗“更换设备次数”，等待后直接重试登录。
-          report('换绑后仍需确认，等待 8 秒后自动重试…');
+          report(LoginStage.coolingDown);
           await _sleep(const Duration(seconds: 8));
           continue;
         }
         final info = result.info;
-        report('服务器要求确认更换绑定设备');
+        report(LoginStage.rebinding);
         final confirmed =
             await (onRebindConfirm?.call(info) ?? Future<bool>.value(false));
         if (!confirmed) {
           return const LoginFailed(message: '已取消换绑，认证未完成');
         }
-        report('正在提交换绑确认…');
+        report(LoginStage.submitting);
         await portal.confirmRebind(result.url ?? '', userAgent);
         rebindDone = true;
-        report(
-          '换绑已提交，等待 ${rebindCooldown.inSeconds} 秒冷却后自动再次认证…',
-        );
+        report(LoginStage.coolingDown);
         await _sleep(rebindCooldown);
         continue;
       }
 
       if (result is RedirectRequired && result.url.isNotEmpty) {
-        report('服务器要求跳转页面，正在处理…');
+        report(LoginStage.preparing);
         try {
           await portal.getText(portal.abs(result.url), userAgent);
         } catch (_) {
@@ -188,7 +190,7 @@ class AuthService {
       }
 
       if (result.message.contains('频繁') || result.message.contains('稍后')) {
-        report('门户提示操作过于频繁，等待 ${portalCooldown.inSeconds} 秒后自动重试…');
+        report(LoginStage.coolingDown);
         await _sleep(portalCooldown);
         continue;
       }
