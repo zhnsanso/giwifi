@@ -11,10 +11,11 @@
 ## 当前状态
 
 - 目标：纯 Dart 跨平台（Android / Windows / Linux / macOS），**不含 iOS**，界面与 FlClash 对齐。
-- `lib/` 仍是最初结构：9 个 Dart 文件、2,314 行，`lib/pages/home_page.dart` 1,081 行。
-- 迁移 **P0 已完成**：Flutter 3.50.2 / Dart 3.14.2，`flutter test` 21 个用例全绿；golden 已按该引擎
-  重生成，哈希见 `docs/architecture.md`。
-- 目标目录（`core/`、`providers/`、`views/`、`ui/`、`common/`）尚不存在，**不要预建空目录**。
+- `lib/` 现有 18 个 Dart 文件、2,622 行，最大单文件仍是 `lib/pages/home_page.dart`（1,071 行）。
+- 迁移 **P0、P1 已完成**：Flutter 3.50.2 / Dart 3.14.2；`flutter test` 11 个文件、38 个用例全绿；
+  golden 仍是 P0 记录的哈希，P1 未变。
+- `core/`、`common/`、`models/` 已建立；`providers/`、`views/`、`ui/`、`enum/` 属于 P2/P3，
+  **不要预建空目录**。
 - `linux/` 尚不存在（P4 生成）；`ios/` 仍在，P4 删除；`windows-lite/` 已移除。
 - CI 只有 `.github/workflows/apple.yml`（Apple 构建，P4 收窄为 macOS）；`ci.yml` 属于 P4 待办。
 - `flutter analyze` 当前基线是 5 条 `material.dart` 弃用 info；不要用 `ignore` 掩盖，也不要擅自迁移。
@@ -24,7 +25,8 @@
 - **没有可运行的 `flutter test`，不改 `lib/`。** 先跑通基线；不能验证的 Dart 改动一律不写。
 - **一次只推进一个阶段**（P0→P4）。一个阶段一个提交，不夹带下一阶段的改动。
 - **P1、P2 期间 golden 必须逐字节不变。** P0 已按 Flutter 3.50.2 重生成基线（旧图只差字形抗锯齿）；
-  P1 只做视图之下的提取，P2 只做状态层与文件切分，两张图都不得变。P3 才允许重生成 4 张，
+  P1 只做视图之下的提取（视图仅把错误文案改走 `userFacingMessage`），P2 只做状态层与文件切分，
+  两张图都不得变。P3 才允许重生成 4 张，
   并在提交信息里说明差异。
 - **门户行为是实测结论，不是推测。** 下列结论不得为了"简化"而删改：
   `status=1` 仍需以 `logout` 页 `si` 复核；PC 端在线时登录页仍渲染表单；
@@ -68,7 +70,7 @@
 
 - 只写代码说不出的：门户约束、平台差异、协议字段来源、数值出处。
 - 不叙述改动、不复述代码、不留注释掉的代码。
-- 现有 `home_page`/`auth_service` 里的长注释是门户行为知识，迁移时**原样带走**，不要压缩。
+- 现有 `pages/home_page.dart` 与 `core/auth_service.dart` 里的长注释是门户行为知识，迁移时**原样带走**，不要压缩。
 - FlClash 的 5% 注释密度阈值**不适用本仓库**，不要照搬。
 
 ## 测试

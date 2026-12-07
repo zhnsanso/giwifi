@@ -35,20 +35,31 @@ Linux、macOS 共用一份 `lib/`，**不含 iOS**，也不维护第二套原生
 
 ## 现状
 
+P1 完成后，`lib/` 有 18 个 Dart 文件、2,622 行；测试 11 个文件、38 个用例全绿。
+最大单文件仍是 `pages/home_page.dart`（1,071 行），P2 拆。
+
 | 文件 | 行数 | 现在承担 |
 | --- | ---: | --- |
 | `lib/main.dart` | 24 | `MaterialApp`，无初始化、无错误边界 |
-| `lib/pages/home_page.dart` | 1081 | 表单状态、设备选择、持久化调用、认证编排、对话框、文案格式化 |
-| `lib/services/auth_service.dart` | 646 | HTTP 会话、流程编排、响应解析、加密调用 |
-| `lib/services/settings_service.dart` | 155 | 全静态；JSON 文件；对 UI 返回 `Map<String, Object>` |
-| `lib/utils/aes_crypto.dart` | 218 | AES-128-CBC + ZeroPadding（门户 `aes.js` 等价实现） |
-| `lib/utils/html_parser.dart` | 25 | 提取 hidden input |
-| `lib/utils/form_builder.dart` | 33 | 固定字段顺序的表单序列化 |
+| `lib/pages/home_page.dart` | 1071 | 表单状态、设备选择、持久化调用、认证编排、对话框、文案格式化 |
+| `lib/core/auth_service.dart` | 194 | 认证流程：重试、换绑、冷却、已在线切换 |
+| `lib/core/portal/portal_client.dart` | 438 | 会话 Cookie、重定向、取消、错误归一化、门户动作与响应解析 |
+| `lib/core/portal/login_outcome.dart` | 91 | sealed 五分支结局 |
+| `lib/core/portal/online_status.dart` | 1 | `online / offline / unknown` |
+| `lib/core/aes.dart` | 218 | AES-128-CBC + ZeroPadding（门户 `aes.js` 等价实现） |
+| `lib/core/portal/html.dart` | 25 | 提取 hidden input |
+| `lib/core/portal/form.dart` | 33 | 固定字段顺序的表单序列化 |
+| `lib/core/settings_repository.dart` | 120 | 原子写、单写队列、损坏回落 |
+| `lib/core/platform/config_dir.dart` | 18 | 配置目录，唯一引用 `path_provider` 的地方 |
+| `lib/common/cancel_token.dart` | 30 | 幂等取消令牌 |
+| `lib/common/errors.dart` | 51 | 门户异常族与 `userFacingMessage` |
+| `lib/services/settings_service.dart` | 73 | 静态兼容门面（P2 删除） |
+| `lib/models/settings.dart` | 76 | 登录与网络设置 |
+| `lib/models/log_entry.dart` | 27 | 操作日志条目 |
 | `lib/models/device_profile.dart` | 52 | 5 个 UA 预设 |
 | `lib/theme.dart` | 80 | 品牌渐变、品牌色与 `ThemeData` |
 
-合计 9 个文件、2,314 行，最大单文件 1,081 行。`assets/fonts/` 里有 23 MB 的 MiSans
-（P3 换为系统字体 + 274 KB 的 JetBrainsMono）。
+`assets/fonts/` 里有 23 MB 的 MiSans（P3 换为系统字体 + 274 KB 的 JetBrainsMono）。
 
 ### P0 基线（2026-12-07）
 
@@ -68,10 +79,9 @@ Linux、macOS 共用一份 `lib/`，**不含 iOS**，也不维护第二套原生
 
 1. **`home_page.dart` 一个 `State` 承担 6 件事**，15 个可变字段；`AuthService get _auth` 每次取值
    新建实例，登录、状态检测、保活各持有一个 `HttpClient` 连接池。
-2. **`LoginResult` 是 8 字段扁平类**，其中 `success`、`needsRebind`、`alreadyOnline`、`redirectUrl`
-   是四种互斥结局，调用方靠 `if` 顺序判断，漏分支编译器不报错。
-3. **存储细节泄漏到视图**：`SettingsService.loadLoginInfo()` 返回 `Map<String, Object>`，页面里写
-   `s[SettingsService.kUsername] as String`。
+2. **`LoginResult` 是 8 字段扁平类**（P1 已解决：`LoginOutcome` 五分支 sealed，`switch` 必须穷尽）。
+3. **存储细节泄漏到视图**（P1 只修了存储层；`SettingsService.loadLoginInfo()` 仍返回
+   `Map<String, Object>`，页面里仍写 `s[SettingsService.kUsername] as String`，P2 改为构造注入）。
 4. **视觉系统与业务耦合**：品牌渐变、金色页头、18 圆角卡片散落在 `home_page.dart`，没有令牌层，
    改一处颜色要动多个 `build` 方法。
 
@@ -104,7 +114,8 @@ views ──▶ providers ──▶ core ──▶ common
 | `models/` | 不可变数据 + `fromJson`/`toJson`/`copyWith` | 仅 `common` |
 | `enum/` | 跨层枚举 | 无 |
 
-目标目录在 P1 开始前不预建空目录。
+`core/`、`common/`、`models/` 已在 P1 建立；`providers/`、`views/`、`ui/`、`enum/` 属于
+P2/P3，按需建立，不预建空目录。
 
 `Settings` 不引用 `ui/`：主题模式与色彩风格用 `enum/` 的 `AppThemeMode`、`AppColorStyle` 表达，
 `ui/theme` 负责映射到 Flutter 的 `ThemeMode` 与 `DynamicSchemeVariant`。
@@ -288,7 +299,7 @@ String userFacingMessage(Object error);
 | 阶段 | 内容 | 闸门 |
 | --- | --- | --- |
 | P0 ✅ | 安装 Flutter SDK；在未改动 `lib/` 的前提下跑通全部测试 | 已完成：21 个用例全绿；golden 按 3.50.2 重生成并记录哈希 |
-| P1 | 视图之下：`utils/*` → `core/portal/*`（保留 re-export）；`LoginResult` → sealed `LoginOutcome`；`SettingsService` → `SettingsRepository` + `Settings`（原子写 + 单写队列）；`AuthService` 拆 `PortalClient` 与流程层；`CancelToken`；错误漏斗入 `common/`。**视图零改动。** | 测试全绿；**golden 逐字节不变**；新增仓储、`CancelToken`、穷尽 switch 单测 |
+| P1 ✅ | 视图之下：`utils/*` → `core/*`；`LoginResult` → sealed `LoginOutcome`；`Settings` + `SettingsRepository`（原子写 + 单写队列）；`AuthService` 拆 `PortalClient` 与流程层；`CancelToken`；`common/` 错误漏斗。视图只把 `_friendlyError` 换成 `userFacingMessage`，布局未动。 | 已完成：38 个用例全绿（新增仓储、`CancelToken`、错误漏斗、穷尽 switch）；golden 哈希未变 |
 | P2 | 状态层与文件切分：`AppController` + 三个子控制器 + `AppScope`；`HomePage` 按区块拆 widget（布局逐行搬移）；`onStatus` → `LoginStage`；`AppLog` 取代 `debugPrint` | 测试绿；**golden 仍逐字节不变**（证明拆分无视觉副作用） |
 | P3 | 视觉：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；MiSans → 系统字体 + JetBrainsMono | 4 张 golden 重生成并人工比对；断点、主题、组件测试；`widget_test` 文案更新 |
 | P4 | 平台与收口：删 `ios/`；生成 `linux/`；`apple.yml` 收窄为 macOS；`ci.yml` 矩阵；lint 规则；`analyze` 收口 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
@@ -307,10 +318,10 @@ String userFacingMessage(Object error);
 | `utils/aes_crypto.dart` | `core/aes.dart` | 不变 | 不变 |
 | `utils/html_parser.dart` | `core/portal/html.dart` | 不变 | 不变 |
 | `utils/form_builder.dart` | `core/portal/form.dart` | 不变 | 不变 |
-| `services/auth_service.dart` | `core/portal/client.dart` + `core/auth_service.dart` | 不变 | 不变 |
-| `services/settings_service.dart` | `core/settings_repository.dart` | 静态门面删除 | 不变 |
+| `services/auth_service.dart` | `core/portal/portal_client.dart` + `core/auth_service.dart` | 不变 | 不变 |
+| `services/settings_service.dart` | `core/settings_repository.dart` + 静态门面 | 静态门面删除 | 不变 |
 | `models/device_profile.dart` | 同路径，+ `icon`、`byIdOrNull` | 不变 | 不变 |
-| `pages/home_page.dart` | 不变 | `views/home_page.dart` + `views/home/*.dart` | 拆为 `views/status_page.dart`、`views/settings_page.dart`、`views/logs_page.dart` |
+| `pages/home_page.dart` | 仅错误文案改走 `userFacingMessage` | `views/home_page.dart` + `views/home/*.dart` | 拆为 `views/status_page.dart`、`views/settings_page.dart`、`views/logs_page.dart` |
 | `theme.dart` | 不变 | 不变 | `ui/theme/*.dart`，原文件删除 |
 | `main.dart` | 不变 | `bootstrap.dart` + `app.dart` | `views/shell/app_shell.dart`（`app.dart` 保留入口） |
 
@@ -321,8 +332,12 @@ String userFacingMessage(Object error);
 | `aes_crypto_test.dart` | 真实门户密文对拍 | 无 |
 | `form_builder_test.dart` | 字段顺序与百分号编码 | 无 |
 | `auth_flow_test.dart` | 表单构建 + 加密端到端 | 无 |
+| `settings_repository_test.dart` | 原子写、损坏回落、并发追加、日志上限 | 无 |
+| `login_outcome_test.dart` | 五分支穷尽 `switch` 与分支数据 | 无 |
+| `cancel_token_test.dart` | 幂等取消、迟到回调 | 无 |
+| `errors_test.dart` | 异常到用户文案的映射 | 无 |
 | `rebind_flow_test.dart` | 124 换绑 → 冷却 → 二次认证 | 依赖 `AuthService` 构造签名 |
-| `mobile_switch_test.dart` | 移动端降级、已在线切换、假成功、延迟上线 | 依赖 `login()` 回调与 `LoginResult` 字段 |
+| `mobile_switch_test.dart` | 移动端降级、已在线切换、假成功、延迟上线 | 依赖 `login()` 回调与 `LoginOutcome` 过渡成员 |
 | `widget_test.dart` | 主界面文案与设备预设 | P2 保持；P3 随新界面更新文案断言 |
 | `screenshot_test.dart` | 两张 golden | P1、P2 必须逐字节不变；P3 重生成 4 张 |
 
