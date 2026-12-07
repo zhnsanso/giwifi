@@ -18,8 +18,9 @@
 - `core/`、`common/`、`models/`、`providers/`、`views/`、`ui/`、`enum/` 均已建立，目录已定型，
   **不要预建空目录**；状态、设置、记录三页分别配 `views/status/`、`views/settings/` 分组。
 - `linux/` 已生成；`ios/` 已删除；`windows-lite/` 已移除。
-- `.github/workflows/ci.yml` 覆盖 analyze、Windows 全量测试与四平台发布构建；
-  `apple.yml` 只负责 macOS 的 zip / dmg 与 tag Release。
+- `.github/workflows/ci.yml` 是唯一 workflow：`version` 校验 tag 并生成版本号，`analyze` 含
+  `dart format` 检查，`test` 在 Windows 跑全量用例，非 tag 的 push / PR 编译三平台 debug 版，
+  `workflow_dispatch` 与 `v*` 标签构建四平台发布包（macOS 分 x64 / arm64），tag Release 先过全部校验。
 - `flutter analyze` 当前基线是 38 条 `material.dart` 弃用 info（每个 import 一条）；不要用 `ignore`
   掩盖，也不要擅自迁移。
 

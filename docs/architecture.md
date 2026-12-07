@@ -320,7 +320,7 @@ String userFacingMessage(Object error);
 | P1 ✅ | 视图之下：`utils/*` → `core/*`；`LoginResult` → sealed `LoginOutcome`；`Settings` + `SettingsRepository`（原子写 + 单写队列）；`AuthService` 拆 `PortalClient` 与流程层；`CancelToken`；`common/` 错误漏斗。视图只把 `_friendlyError` 换成 `userFacingMessage`，布局未动。 | 已完成：38 个用例全绿（新增仓储、`CancelToken`、错误漏斗、穷尽 switch）；golden 哈希未变 |
 | P2 ✅ | 已完成：`providers/`（`AppController` + 三个子控制器 + `AppScope`）；`views/home/*` 九个区块组件；`onStatus` → `LoginStage` + `autoSwitch`；`AppLog`；`SettingsService` 删除 | 已完成：49 个用例全绿；golden 哈希未变（`8a0cad8f…` / `574b7480…`） |
 | P3 ✅ | 已完成：`ui/` 令牌与组件；`AppShell`（侧栏 / 底部导航）；状态、设置、记录三页；设置页与状态页按分组拆分；MiSans → 系统字体 + JetBrainsMono | 已完成：73 个用例全绿；4 张 golden 重生成并人工比对；断点、主题、保活、格式化测试 |
-| P4 🟡 | 平台与收口：已删 `ios/`、生成 `linux/`；`apple.yml` 收窄为 macOS；`ci.yml` 覆盖分析、测试与四平台构建；lint 已收紧。待移动端真机或首轮 CI 回归 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
+| P4 🟡 | 平台与收口：已删 `ios/`、生成 `linux/`；`apple.yml` 合并进 `ci.yml`；CI 含版本校验、格式检查、分析、Windows 测试、三平台 debug 冒烟、四平台发布构建与 tag Release；lint 已收紧。待移动端真机或首轮 CI 回归 | 四平台构建通过；仓库无 iOS 目录；`analyze` 无新增 issue |
 
 阶段纪律：
 

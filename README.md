@@ -13,13 +13,17 @@
 | Android | 手机 / 平板 |
 | Windows | 桌面 |
 | Linux | 桌面 |
-| macOS | 桌面（universal binary） |
+| macOS | 桌面（Intel / Apple Silicon 分别打包） |
 
-macOS 发布包同时支持 Intel 和 Apple Silicon。仓库已配置 GitHub Actions，可在 Actions 页面手动运行 `Apple builds`，或推送 `v*` 标签自动构建并创建 Release，生成 `.dmg` 和 `.zip` 安装包。`CI` workflow 在 `master` 分支与 Pull Request 上跑分析、测试和四平台构建。
+macOS 产物按架构拆成 `x64` 与 `arm64` 两份。仓库只有一个 `CI` workflow：`master` 与 Pull Request 跑格式检查、分析和测试，并编译 Linux / Windows / macOS 的 debug 版做冒烟；推送 `v*` 标签时校验版本号，构建四个平台的发布包并自动创建 Release。也可在 Actions 页面手动运行 `CI` 只构建发布包、不发版。
 
 构建产物在对应 workflow artifacts 中下载：
 
-- `GiWiFi-macOS-universal.dmg`：Intel Mac 与 Apple Silicon Mac（M 系列）通用
+- `GiWiFi-Android.apk`
+- `GiWiFi-Windows-x64.zip`
+- `GiWiFi-Linux-x64.tar.gz`
+- `GiWiFi-macOS-x64.dmg` / `GiWiFi-macOS-x64.zip`：Intel Mac
+- `GiWiFi-macOS-arm64.dmg` / `GiWiFi-macOS-arm64.zip`：Apple Silicon Mac
 
 目前未配置 Apple Developer 签名与公证，因此首次打开时，macOS 可能需要在“系统设置 → 隐私与安全性”中手动允许打开。
 
